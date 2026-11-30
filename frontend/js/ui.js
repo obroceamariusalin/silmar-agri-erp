@@ -207,6 +207,8 @@ export function badgeStatusContract(status, dataExp) {
 
 export function badgeCereala(c) {
   if (c === "bani") return html`<span class="badge badge-bani">💵 Bani</span>`;
+  // plățile din versiunea veche a site-ului nu au produsul salvat
+  if (!c) return html`<span class="badge" title="Plată veche: produsul nu a fost salvat">❔ Nespecificat</span>`;
   return c === "porumb"
     ? html`<span class="badge badge-porumb">🌽 Porumb</span>`
     : html`<span class="badge badge-grau">🌾 Grâu</span>`;

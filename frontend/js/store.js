@@ -89,12 +89,48 @@ export function aniDisponibili() {
 
 // ---------------------------------------------------------------- Calcule derivate
 export const haOm = (om) => sumHa(om.terenuri.map((t) => t.suprafata_ha));
-export const cereala = (om, an = store.an) => om.preferinte.find((p) => p.anul_agricol === an)?.tip_cereala || "grau";
+/** Alegerea pentru `an`; dacă lipsește, ultima alegere din anii anteriori (aceeași regulă ca pe server). */
+export function preferinta(om, an = store.an) {
+  let ultima = null;
+  for (const p of om.preferinte) {
+    if (p.anul_agricol <= an && p.tip_cereala && (!ultima || p.anul_agricol > ultima.anul_agricol)) ultima = p;
+  }
+  return ultima ? { tip: ultima.tip_cereala, an: ultima.anul_agricol, mostenita: ultima.anul_agricol !== an } : { tip: "grau", an: null, mostenita: false };
+}
+export const cereala = (om, an = store.an) => preferinta(om, an).tip;
+
+/** Plată în natură al cărei produs nu se potrivește cu alegerea anului și n-a fost verificată de om
+ *  (versiunea veche a site-ului salva orice plată ca „grâu”). */
+export const plataDeVerificat = (om, p) =>
+  p.tip_plata !== "bani" && !p.produs_confirmat && (p.produs || "grau") !== cereala(om, p.anul_agricol);
+export const platiDeVerificat = (om, an = store.an) => om.plati.filter((p) => p.anul_agricol === an && plataDeVerificat(om, p));
 export const datorat = (om) => roundKg(haOm(om) * store.config.kg_per_ha);
 export const platit = (om, an = store.an) =>
   roundKg(om.plati.filter((p) => p.anul_agricol === an).reduce((s, p) => s + p.cantitate_kg, 0));
 export const rest = (om, an = store.an) => roundKg(datorat(om) - platit(om, an));
 /** Lei plătiți efectiv (doar plățile în bani) în anul dat. */
+/** Ce a primit efectiv arendașul într-un an, după produsul fiecărei plăți (poate fi și jumătate-jumătate). */
+export function primit(om, an = store.an) {
+  const r = { grau: 0, porumb: 0, lei: 0, bani_kg: 0 };
+  for (const p of om.plati) {
+    if (p.anul_agricol !== an) continue;
+    if (p.tip_plata === "bani") { r.lei += p.suma_lei || 0; r.bani_kg += p.cantitate_kg || 0; }
+    else if (p.produs === "porumb") r.porumb += p.cantitate_kg || 0;
+    else r.grau += p.cantitate_kg || 0;
+  }
+  for (const k of Object.keys(r)) r[k] = roundKg(r[k]);
+  return r;
+}
+
+/** 'grau' | 'porumb' | 'ambele' | 'bani' | 'mixt' | 'nimic' — pentru filtre. */
+export function felPrimit(om, an = store.an) {
+  const x = primit(om, an);
+  const are = [x.grau > 0 && "grau", x.porumb > 0 && "porumb", x.lei > 0 && "bani"].filter(Boolean);
+  if (!are.length) return "nimic";
+  if (are.length === 1) return are[0];
+  return are.includes("bani") ? "mixt" : "ambele";
+}
+
 export const leiPlatit = (om, an = store.an) =>
   roundKg(om.plati.filter((p) => p.anul_agricol === an && p.tip_plata === "bani").reduce((s, p) => s + (p.suma_lei || 0), 0));
 

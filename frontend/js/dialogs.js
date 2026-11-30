@@ -6,7 +6,7 @@ import {
 } from "./format.js";
 import {
   cereala, datorat, getArendas, onChange, platit, rest, stergeArendasLocal, store, upsertArendas, aniDisponibili,
-  leiPlatit, memoreazaPret, ultimulPret,
+  leiPlatit, memoreazaPret, plataDeVerificat, preferinta, primit, ultimulPret,
 } from "./store.js";
 import {
   $$, ETICHETA_CEREALA, aratoEroriServer, badgeCereala, badgeStatusContract, confirma, cuIncarcare, curataErori, eroare, eroareCamp,
@@ -447,18 +447,29 @@ export function deschideDosar(id, tabInitial = "date") {
     const r = rest(om);
     const plati = [...om.plati].sort((a, b) => (b.anul_agricol - a.anul_agricol) || (b.data_operatiune || "").localeCompare(a.data_operatiune || ""));
     const cer = cereala(om);
+    const pref = preferinta(om);
     let tip = cer === "bani" ? "bani" : "natura";
+    let produsNou = cer === "porumb" ? "porumb" : "grau";   // implicit alegerea anului; se poate schimba la fiecare plată
     const lei = leiPlatit(om);
+    const x = primit(om);
     render(panel, html`
       <div class="grid grid-2">
         <div class="card" style="box-shadow:none"><div class="card-body stack" style="gap:14px">
-          <div class="row"><div class="strong">Ce primește în ${store.an}</div><span class="spacer"></span>
+          ${pref.mostenita ? html`<div class="callout" style="padding:8px 12px">${icon("info-circle")}<div class="small">Pentru ${store.an} nu s-a ales încă nimic: se folosește alegerea din <b>${pref.an}</b>. Apasă pe o opțiune ca s-o confirmi pentru ${store.an}.</div></div>` : ""}
+          <div class="row"><div><div class="strong">Opțiunea pentru ${store.an}</div><div class="small muted">trece pe tabelul primăriei și în borderou</div></div><span class="spacer"></span>
             <div class="segmented" role="group" aria-label="Tip arendă">
               ${["grau", "porumb", "bani"].map((c) => html`<button type="button" class="${cer === c ? "active" : ""}" data-cer="${c}">${ETICHETA_CEREALA[c]}</button>`)}
             </div>
           </div>
           <div class="small muted">${fmtHa(om.suprafata_totala)} × ${store.config.kg_per_ha} kg/ha = <b>${fmtKg(datorat(om))}</b>${cer === "bani" ? " (plătit în bani la prețul pe kg)" : ""}</div>
-          ${lei > 0 ? html`<div class="small">💵 Plătit în bani în ${store.an}: <b class="num">${fmtLei(lei)}</b></div>` : ""}
+          <div class="callout" style="flex-direction:column;gap:4px;padding:10px 12px">
+            <div class="small strong">Primit efectiv în ${store.an}</div>
+            <div class="row small" style="gap:14px">
+              <span>🌾 Grâu <b class="num">${fmtKg(x.grau)}</b></span>
+              <span>🌽 Porumb <b class="num">${fmtKg(x.porumb)}</b></span>
+              ${x.lei > 0 ? html`<span>💵 Bani <b class="num">${fmtLei(x.lei)}</b></span>` : ""}
+            </div>
+          </div>
           ${r > 0 ? html`<button class="btn btn-dark" data-full>${icon("check2-all")} Achită restul: ${fmtKg(r)}${cer === "bani" ? " în bani" : ""}</button>`
                   : html`<div class="badge badge-ok" style="align-self:flex-start">${icon("check-circle")} Achitat integral pentru ${store.an}</div>`}
         </div></div>
@@ -471,6 +482,11 @@ export function deschideDosar(id, tabInitial = "date") {
                 <button type="button" data-tip="bani">💵 În bani</button>
               </div>
             </div>
+            <div class="field col-12" data-grup="natura"><label>Ce cereală primește acum</label>
+              <div class="segmented" role="radiogroup" aria-label="Cereala plății">
+                <button type="button" data-produs-nou="grau">🌾 Grâu</button>
+                <button type="button" data-produs-nou="porumb">🌽 Porumb</button>
+              </div></div>
             <div class="field col-6" data-grup="bani"><label for="f-pret">Preț (lei/kg)</label>
               <input class="input" id="f-pret" name="pret_lei_kg" inputmode="decimal" placeholder="ex: 1,10" value="${ultimulPret()}">
               <div class="field-error" data-error-for="pret_lei_kg"></div></div>
@@ -494,7 +510,9 @@ export function deschideDosar(id, tabInitial = "date") {
         <tbody>${plati.map((p) => html`<tr>
           <td class="m-title" data-label="Data"><span class="cell-title">${p.tip_plata === "bani" ? fmtLei(p.suma_lei) : fmtKg(p.cantitate_kg)}</span> <span class="cell-sub">· ${fmtData(p.data_operatiune)}</span></td>
           <td data-label="An agricol"><span class="badge badge-brand">${p.anul_agricol}</span></td>
-          <td data-label="Tip">${badgeCereala(p.tip_plata === "bani" ? "bani" : p.produs)}
+          <td data-label="Tip">${p.tip_plata === "bani" ? badgeCereala("bani")
+            : html`<button type="button" class="btn-badge" data-produs-plata="${p.id}" title="Schimbă produsul">${badgeCereala(p.produs)}${icon("pencil")}</button>
+              ${plataDeVerificat(om, p) ? html`<div><span class="badge badge-warn" style="margin-top:4px" title="Produsul nu se potrivește cu alegerea pentru ${p.anul_agricol}. Plățile din versiunea veche a site-ului erau salvate automat ca grâu.">${icon("exclamation-triangle")}De verificat</span></div>` : ""}`}
             ${p.tip_plata === "bani" ? html`<div class="cell-sub">${fmtLei(p.suma_lei)} · ${fmtPret(p.pret_lei_kg)}</div>` : ""}</td>
           <td data-label="Observații" class="small muted">${p.observatii || "—"}</td>
           <td class="right num strong m-hide" data-label="Cantitate" style="color:var(--ok)">+ ${fmtKg(p.cantitate_kg)}</td>
@@ -508,10 +526,13 @@ export function deschideDosar(id, tabInitial = "date") {
     const aplicaTip = () => {
       form.querySelectorAll("[data-tip]").forEach((b) => b.classList.toggle("active", b.dataset.tip === tip));
       form.querySelectorAll("[data-grup=bani]").forEach((el) => (el.hidden = tip !== "bani"));
+      form.querySelectorAll("[data-grup=natura]").forEach((el) => (el.hidden = tip !== "natura"));
+      form.querySelectorAll("[data-produs-nou]").forEach((b) => b.classList.toggle("active", b.dataset.produsNou === produsNou));
       form.querySelector("[data-kg-label]").textContent = tip === "bani" ? "Echivalent (kg)" : "Cantitate (kg)";
       curataErori(form);
     };
     form.querySelectorAll("[data-tip]").forEach((b) => b.addEventListener("click", () => { tip = b.dataset.tip; aplicaTip(); }));
+    form.querySelectorAll("[data-produs-nou]").forEach((b) => b.addEventListener("click", () => { produsNou = b.dataset.produsNou; aplicaTip(); }));
     aplicaTip();
 
     // --- calcul automat sumă <-> kg (ultimul câmp editat de utilizator câștigă)
@@ -542,12 +563,23 @@ export function deschideDosar(id, tabInitial = "date") {
     panel.querySelector("[data-full]")?.addEventListener("click", (e) => {
       const btn = e.currentTarget;
       if (cer !== "bani") {
-        return cuIncarcare(btn, async () => {
-          try {
-            upsertArendas(await api.post(`/api/arendasi/${om.id}/plati`, { cantitate_kg: r.toFixed(2), anul_agricol: store.an, observatii: "Plată integrală" }));
-            ok("Plată înregistrată", `${fmtKg(r)} pentru ${store.an}`);
-          } catch (err) { eroare(err); }
-        });
+        return (async () => {
+          const rez = await confirma({
+            title: "Achiți restul?", confirmLabel: "Înregistrează plata",
+            message: `Rest de plată ${store.an}: ${fmtKg(r)}.`,
+            extra: html`<div class="field"><label for="f-produs-full">Ce cereală primește</label>
+              <select class="select" id="f-produs-full" name="produs">
+                <option value="grau" ${cer !== "porumb" ? "selected" : ""}>🌾 Grâu</option>
+                <option value="porumb" ${cer === "porumb" ? "selected" : ""}>🌽 Porumb</option></select></div>`,
+          });
+          if (!rez) return;
+          await cuIncarcare(btn, async () => {
+            try {
+              upsertArendas(await api.post(`/api/arendasi/${om.id}/plati`, { cantitate_kg: r.toFixed(2), produs: rez.produs, anul_agricol: store.an, observatii: "Plată integrală" }));
+              ok("Plată înregistrată", `${fmtKg(r)} ${rez.produs === "porumb" ? "porumb" : "grâu"} pentru ${store.an}`);
+            } catch (err) { eroare(err); }
+          });
+        })();
       }
       // în bani: cerem prețul, arătăm suma
       (async () => {
@@ -580,6 +612,7 @@ export function deschideDosar(id, tabInitial = "date") {
       if (tip === "natura") {
         if (!(kg > 0)) return eroareCamp(form, "cantitate_kg", "Introdu o cantitate mai mare decât 0.");
         body.cantitate_kg = String(kg);
+        body.produs = produsNou;
       } else {
         const pret = parseNr(v.pret_lei_kg), suma = parseNr(v.suma_lei);
         if (!(pret > 0)) return eroareCamp(form, "pret_lei_kg", "Introdu prețul pe kg.");
@@ -591,17 +624,39 @@ export function deschideDosar(id, tabInitial = "date") {
       }
       try {
         upsertArendas(await api.post(`/api/arendasi/${om.id}/plati`, body));
-        ok("Plată înregistrată", tip === "bani" ? `${fmtLei(parseNr(v.suma_lei) || kg * parseNr(v.pret_lei_kg))} pentru ${v.anul_agricol}` : `${fmtKg(kg)} pentru ${v.anul_agricol}`);
+        ok("Plată înregistrată", tip === "bani" ? `${fmtLei(parseNr(v.suma_lei) || kg * parseNr(v.pret_lei_kg))} pentru ${v.anul_agricol}` : `${fmtKg(kg)} ${produsNou === "porumb" ? "porumb" : "grâu"} pentru ${v.anul_agricol}`);
       } catch (err) { aratoEroriServer(form, err); }
     }); });
 
     panel.addEventListener("click", async (e) => {
+      const sch = e.target.closest("[data-produs-plata]");
+      if (sch) return schimbaProdusPlata(om.plati.find((x) => x.id === +sch.dataset.produsPlata));
       const del = e.target.closest("[data-del]");
       if (!del) return;
       const p = om.plati.find((x) => x.id === +del.dataset.del);
       const descriere = p.tip_plata === "bani" ? `${fmtLei(p.suma_lei)} (${fmtKg(p.cantitate_kg)} echivalent)` : fmtKg(p.cantitate_kg);
       if (!(await confirma({ title: "Anulezi plata?", danger: true, confirmLabel: "Anulează plata", message: `${descriere} din ${fmtData(p.data_operatiune)} (anul ${p.anul_agricol}). Restul de plată va crește la loc.` }))) return;
       try { upsertArendas(await api.del(`/api/plati/${p.id}`)); ok("Plată anulată"); } catch (err) { eroare(err); }
+    });
+  }
+
+  function schimbaProdusPlata(p) {
+    const m = openModal({
+      title: "Ce produs a primit?", sub: `${fmtKg(p.cantitate_kg)} din ${fmtData(p.data_operatiune)} · anul ${p.anul_agricol}`, iconName: "basket", size: "sm",
+      body: html`<div class="stack" style="gap:10px">
+        ${!p.produs_confirmat ? html`<div class="callout" style="padding:8px 12px">${icon("info-circle")}<div class="small">Versiunea veche a site-ului salva orice plată ca „grâu”. Alege ce a primit de fapt; dacă a fost chiar grâu, apasă pe Grâu ca să confirmi.</div></div>` : ""}
+        <div class="row" style="gap:10px">
+          ${["grau", "porumb"].map((c) => html`<button type="button" class="btn ${p.produs === c ? "btn-primary" : ""}" style="flex:1;height:48px" data-alege="${c}">${c === "grau" ? "🌾 Grâu" : "🌽 Porumb"}</button>`)}
+        </div></div>`,
+    });
+    m.el.addEventListener("click", async (e) => {
+      const b = e.target.closest("[data-alege]");
+      if (!b) return;
+      try {
+        upsertArendas(await api.patch(`/api/plati/${p.id}`, { produs: b.dataset.alege }));
+        m.close();
+        ok("Produs actualizat", `${fmtKg(p.cantitate_kg)} din ${fmtData(p.data_operatiune)} → ${b.dataset.alege === "grau" ? "grâu" : "porumb"}`);
+      } catch (err) { eroare(err); }
     });
   }
 

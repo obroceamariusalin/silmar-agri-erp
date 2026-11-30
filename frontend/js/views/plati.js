@@ -2,7 +2,7 @@ import { api } from "../api.js";
 import { deschideDosar, descarcaRaport } from "../dialogs.js";
 import { collator, fmtData, fmtHa, fmtInt, fmtKg, fmtLei, normalizeaza, parseNr, roundKg, sumHa } from "../format.js";
 import {
-  activInAn, cereala, datorat, haOm, incarcaArendasi, leiPlatit, memoreazaPret, platit, rest, statusPlata, store, ultimulPret,
+  activInAn, cereala, datorat, felPrimit, haOm, incarcaArendasi, leiPlatit, platiDeVerificat, preferinta, primit, memoreazaPret, platit, rest, statusPlata, store, ultimulPret,
 } from "../store.js";
 import { DataTable, meniuSortare } from "../table.js";
 import { $, badgeCereala, confirma, cuIncarcare, debounce, eroare, html, icon, ok, render } from "../ui.js";
@@ -11,7 +11,7 @@ export const titlu = "Plăți arendă";
 export const sub = () => `Bilanțul plăților în natură · anul agricol ${store.an}`;
 
 let root, tabel;
-const filtre = { q: "", cereala: "", status: "", localitate: "" };
+const filtre = { q: "", cereala: "", status: "", localitate: "", primit: "" };
 
 const STATUS = {
   achitat: ["ok", "check-circle", "Achitat"],
@@ -48,8 +48,13 @@ export function mount(el) {
         <select class="select select-sm" data-f="cereala" aria-label="Cereală">
           <option value="">Toate tipurile</option><option value="grau">🌾 Grâu</option><option value="porumb">🌽 Porumb</option><option value="bani">💵 Bani</option>
         </select>
+        <select class="select select-sm" data-f="primit" aria-label="Ce a primit">
+          <option value="">Ce a primit: tot</option><option value="grau">Doar grâu</option><option value="porumb">Doar porumb</option>
+          <option value="ambele">Grâu și porumb</option><option value="bani">Doar bani</option><option value="mixt">Bani și cereale</option><option value="nimic">Nimic încă</option>
+        </select>
         <select class="select select-sm" data-f="status" aria-label="Status plată">
           <option value="">Toate statusurile</option><option value="neachitat">Neachitat</option><option value="partial">Parțial</option><option value="achitat">Achitat</option>
+          <option value="de_verificat">⚠ Plăți de verificat</option>
         </select>
         <select class="select select-sm" data-f="localitate" aria-label="Localitate"></select>
         <select class="select select-sm" data-sortare aria-label="Sortare"></select>
@@ -67,6 +72,7 @@ export function mount(el) {
     </div>`);
 
   root.querySelector("[data-f=cereala]").value = filtre.cereala;
+  root.querySelector("[data-f=primit]").value = filtre.primit;
   root.querySelector("[data-f=status]").value = filtre.status;
 
   tabel = new DataTable(root.querySelector("[data-table]"), {
@@ -85,11 +91,22 @@ export function mount(el) {
         render: (r) => html`<div class="cell-title">${r.om.nume_complet}</div><div class="cell-sub">${r.om.localitate || "—"}</div>` },
       { key: "ha", label: "Suprafață", align: "right", ascunde: 960, value: (r) => r.ha, render: (r) => html`<span class="num">${fmtHa(r.ha)}</span>`,
         footer: (rows) => html`<span class="num">${fmtHa(sumHa(rows.map((r) => r.ha)))}</span>` },
-      { key: "cereala", label: "Cereală", value: (r) => r.cer, render: (r) => badgeCereala(r.cer) },
+      { key: "cereala", label: "Cereală", value: (r) => r.cer, render: (r) => html`${badgeCereala(r.cer)}${r.pref.mostenita ? html`<div class="cell-sub" title="Nu s-a ales nimic pentru acest an; se folosește alegerea din ${r.pref.an}">din ${r.pref.an}</div>` : ""}` },
       { key: "datorat", label: "Datorat", align: "right", ascunde: 1440, value: (r) => r.dat, render: (r) => html`<span class="num">${fmtKg(r.dat)}</span>`,
         footer: (rows) => html`<span class="num">${fmtKg(rows.reduce((s, r) => s + r.dat, 0))}</span>` },
-      { key: "platit", label: "Plătit", align: "right", value: (r) => r.plat, render: (r) => html`<span class="num" style="color:var(--ok)">${fmtKg(r.plat)}</span>`,
+      { key: "platit", label: "Plătit", align: "right", value: (r) => r.plat, csv: (r) => r.plat,
+        render: (r) => html`<div class="num" style="color:var(--ok)">${fmtKg(r.plat)}</div>
+          ${r.x.grau && r.x.porumb ? html`<div class="cell-sub num">🌾 ${fmtKg(r.x.grau)} · 🌽 ${fmtKg(r.x.porumb)}</div>`
+            : r.x.porumb && r.cer !== "porumb" ? html`<div class="cell-sub">🌽 porumb</div>`
+            : r.x.grau && r.cer !== "grau" ? html`<div class="cell-sub">🌾 grâu</div>` : ""}
+          ${r.x.lei ? html`<div class="cell-sub num">💵 ${fmtLei(r.x.lei)}</div>` : ""}`,
         footer: (rows) => html`<span class="num">${fmtKg(rows.reduce((s, r) => s + r.plat, 0))}</span>` },
+      { key: "primit_grau", label: "Grâu primit", align: "right", ascunde: 1700, value: (r) => r.x.grau,
+        render: (r) => r.x.grau ? html`<span class="num">${fmtKg(r.x.grau)}</span>` : html`<span class="muted">—</span>`,
+        footer: (rows) => html`<span class="num">${fmtKg(rows.reduce((s, r) => s + r.x.grau, 0))}</span>` },
+      { key: "primit_porumb", label: "Porumb primit", align: "right", ascunde: 1700, value: (r) => r.x.porumb,
+        render: (r) => r.x.porumb ? html`<span class="num">${fmtKg(r.x.porumb)}</span>` : html`<span class="muted">—</span>`,
+        footer: (rows) => html`<span class="num">${fmtKg(rows.reduce((s, r) => s + r.x.porumb, 0))}</span>` },
       { key: "rest", label: "Rest", align: "right", value: (r) => r.rest,
         render: (r) => html`<span class="num strong" style="color:${r.rest > 0.5 ? "var(--danger)" : "var(--muted)"}">${fmtKg(Math.max(r.rest, 0))}</span>`,
         footer: (rows) => html`<span class="num">${fmtKg(rows.reduce((s, r) => s + Math.max(r.rest, 0), 0))}</span>` },
@@ -120,6 +137,11 @@ export function mount(el) {
 }
 
 async function onClick(e) {
+  if (e.target.closest("[data-chip-verificat]")) {
+    filtre.status = "de_verificat";
+    root.querySelector("[data-f=status]").value = "de_verificat";
+    return update(true);
+  }
   const open = e.target.closest("[data-open]");
   if (open) return deschideDosar(+open.dataset.open, "plati");
   const act = e.target.closest("[data-act]");
@@ -180,12 +202,13 @@ export function update(resetPage = false) {
 
   const q = normalizeaza(filtre.q.trim());
   const rows = store.arendasi.filter((om) => activInAn(om)).map((om) => ({
-    om, ha: haOm(om), cer: cereala(om), dat: datorat(om), plat: platit(om), rest: rest(om), status: statusPlata(om), lei: leiPlatit(om),
-    ultima: ultimaPlata(om),
+    om, ha: haOm(om), cer: cereala(om), pref: preferinta(om), dat: datorat(om), plat: platit(om), rest: rest(om), status: statusPlata(om), lei: leiPlatit(om),
+    ultima: ultimaPlata(om), deVerificat: platiDeVerificat(om).length, x: primit(om), fel: felPrimit(om),
   })).filter((r) =>
     (!q || normalizeaza(`${r.om.nume_complet} ${r.om.cnp || ""} ${r.om.adresa || ""}`).includes(q)) &&
     (!filtre.cereala || r.cer === filtre.cereala) &&
-    (!filtre.status || r.status === filtre.status) &&
+    (!filtre.primit || r.fel === filtre.primit) &&
+    (!filtre.status || (filtre.status === "de_verificat" ? r.deVerificat > 0 : r.status === filtre.status)) &&
     (!filtre.localitate || r.om.localitate === filtre.localitate));
 
   const n = (s) => rows.filter((r) => r.status === s).length;
@@ -194,7 +217,10 @@ export function update(resetPage = false) {
     <span class="chip">Neachitați <b>${n("neachitat")}</b></span>
     <span class="chip">Parțial <b>${n("partial")}</b></span>
     <span class="chip">Achitați <b>${n("achitat")}</b></span>
+    ${rows.some((r) => r.deVerificat) ? html`<button type="button" class="chip" data-chip-verificat style="cursor:pointer;border-color:#f3d9a8;color:var(--warn)" title="Plăți în natură salvate de versiunea veche ca grâu, deși alegerea anului e alta">⚠ De verificat <b>${rows.filter((r) => r.deVerificat).length}</b></button>` : ""}
     <span class="chip">Rest total <b>${fmtKg(rows.reduce((s, r) => s + Math.max(r.rest, 0), 0))}</b></span>
+    <span class="chip">🌾 Grâu dat <b>${fmtKg(rows.reduce((s, r) => s + r.x.grau, 0))}</b></span>
+    <span class="chip">🌽 Porumb dat <b>${fmtKg(rows.reduce((s, r) => s + r.x.porumb, 0))}</b></span>
     ${rows.some((r) => r.lei > 0) ? html`<span class="chip">💵 Plătit în bani <b>${fmtLei(rows.reduce((s, r) => s + r.lei, 0))}</b></span>` : ""}`);
   tabel.setRows(rows, { resetPage });
 }
