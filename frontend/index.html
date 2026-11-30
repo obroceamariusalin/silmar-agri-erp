@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Silmar Agri ERP</title>
   <meta name="theme-color" content="#12372a">
+  <script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg">
@@ -32,12 +33,18 @@
         <a class="nav-item" href="#/arendasi" data-route="arendasi"><i class="bi bi-people"></i>Arendași</a>
         <a class="nav-item" href="#/terenuri" data-route="terenuri"><i class="bi bi-map"></i>Terenuri</a>
         <a class="nav-item" href="#/jurnal" data-route="jurnal"><i class="bi bi-journal-text"></i>Jurnal câmp</a>
+        <a class="nav-item" href="#/magazie" data-route="magazie"><i class="bi bi-box-seam"></i>Magazie</a>
+        <a class="nav-item" href="#/raport" data-route="raport"><i class="bi bi-bar-chart-line"></i>Raport și comparație</a>
       </nav>
       <div class="nav-label">Documente</div>
       <nav class="nav">
         <button class="nav-item" data-global="contract"><i class="bi bi-lightning-charge"></i>Contract rapid</button>
         <button class="nav-item" data-global="primarie"><i class="bi bi-file-earmark-word"></i>Tabel primărie</button>
         <button class="nav-item" data-global="borderou"><i class="bi bi-file-earmark-excel"></i>Borderou Excel</button>
+      </nav>
+      <div class="nav-label">Administrare</div>
+      <nav class="nav">
+        <a class="nav-item" href="#/cos" data-route="cos"><i class="bi bi-trash3"></i>Coș de gunoi</a>
       </nav>
       <div class="sidebar-footer"><div class="user-card" id="user-card"></div></div>
     </aside>
@@ -48,6 +55,7 @@
         <button class="btn btn-ghost btn-icon menu-btn" id="menu-btn" aria-label="Meniu"><i class="bi bi-list" style="font-size:22px"></i></button>
         <div class="topbar-title"><h1 id="page-title">Dashboard</h1><p id="page-sub"></p></div>
         <div class="topbar-actions">
+          <button class="btn btn-ghost btn-icon" id="tema-btn" aria-label="Schimbă tema" title="Mod luminos / întunecat"><i class="bi bi-moon-stars"></i></button>
           <select class="select select-sm" id="an-agricol" aria-label="An agricol" style="width:auto"></select>
         </div>
       </header>

@@ -345,7 +345,7 @@ export function deschideDosar(id, tabInitial = "date") {
         ${om.stare !== "reziliat" ? html`<button class="btn btn-danger-soft" data-reziliaza>${icon("file-earmark-x")} Reziliază contractul</button>` : ""}
       </div></div>
       <div class="danger-zone" style="margin-top:22px">
-        <div style="flex:1;min-width:200px"><div class="strong">Șterge dosarul</div><div class="small muted">Se șterg definitiv terenurile, plățile și preferințele.</div></div>
+        <div style="flex:1;min-width:200px"><div class="strong">Șterge dosarul</div><div class="small muted">Se șterg și terenurile, plățile și preferințele. Poți recupera totul 30 de zile din Coșul de gunoi.</div></div>
         <button class="btn btn-danger-soft" data-delete>${icon("trash3")} Șterge dosar</button>
       </div>`);
     const form = panel.querySelector("[data-form]");
@@ -369,9 +369,9 @@ export function deschideDosar(id, tabInitial = "date") {
     panel.querySelector("[data-reziliaza]")?.addEventListener("click", () => rezilieazaDialog(om));
     panel.querySelector("[data-delete]").addEventListener("click", async () => {
       const r = await confirma({
-        title: "Ștergi dosarul?", danger: true, confirmLabel: "Șterge definitiv",
-        message: `Dosarul lui ${om.nume_complet} va fi șters împreună cu ${om.terenuri.length} terenuri și ${om.plati.length} plăți. Acțiunea nu poate fi anulată.`,
-        extra: html`<label class="check"><input type="checkbox" name="docs"> Șterge și documentele scanate din arhivă</label>`,
+        title: "Ștergi dosarul?", danger: true, confirmLabel: "Șterge",
+        message: `Dosarul lui ${om.nume_complet} va fi șters împreună cu ${om.terenuri.length} terenuri și ${om.plati.length} plăți. Îl poți recupera 30 de zile din Coșul de gunoi.`,
+        extra: html`<label class="check"><input type="checkbox" name="docs"> Șterge și documentele scanate din arhivă (acestea nu se pot recupera)</label>`,
       });
       if (!r) return;
       try {

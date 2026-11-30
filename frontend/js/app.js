@@ -9,8 +9,11 @@ import * as plati from "./views/plati.js";
 import * as arendasi from "./views/arendasi.js";
 import * as terenuri from "./views/terenuri.js";
 import * as jurnal from "./views/jurnal.js";
+import * as magazie from "./views/magazie.js";
+import * as raport from "./views/raport.js";
+import * as cos from "./views/cos.js";
 
-const RUTE = { dashboard, plati, arendasi, terenuri, jurnal };
+const RUTE = { dashboard, plati, arendasi, terenuri, jurnal, magazie, raport, cos };
 let viewCurent = null;
 
 function rutaCurenta() {
@@ -41,6 +44,34 @@ function deseneazaAni() {
   render(sel, aniDisponibili().map((a) => html`<option value="${a}" ${a === store.an ? "selected" : ""}>An agricol ${a}${a === curent ? " · în curs" : ""}</option>`));
 }
 
+// ---------------- Mod luminos / întunecat (implicit: ca sistemul telefonului / calculatorului)
+function temaEfectiva() {
+  const t = document.documentElement.getAttribute("data-theme");
+  if (t) return t;
+  return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function aplicaTema() {
+  const dark = temaEfectiva() === "dark";
+  const btn = $("#tema-btn");
+  if (btn) {
+    btn.innerHTML = `<i class="bi bi-${dark ? "sun" : "moon-stars"}"></i>`;
+    btn.title = dark ? "Treci pe modul luminos" : "Treci pe modul întunecat";
+  }
+  $('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0c1410" : "#12372a");
+}
+
+function initTema() {
+  aplicaTema();
+  $("#tema-btn").addEventListener("click", () => {
+    const noua = temaEfectiva() === "dark" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", noua);
+    try { localStorage.setItem("tema", noua); } catch { /* ignore */ }
+    aplicaTema();
+  });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", aplicaTema);
+}
+
 async function start() {
   try {
     const me = await api.get("/api/auth/me");
@@ -61,6 +92,7 @@ async function start() {
     try { await api.post("/api/auth/logout"); } finally { location.replace("/login"); }
   });
   $("#menu-btn").addEventListener("click", () => $(".app").classList.toggle("nav-open"));
+  initTema();
   $(".scrim").addEventListener("click", () => $(".app").classList.remove("nav-open"));
   $("#an-agricol").addEventListener("change", (e) => setAn(+e.target.value));
   document.addEventListener("click", (e) => {
