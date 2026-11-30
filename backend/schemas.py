@@ -1,6 +1,6 @@
 """Scheme Pydantic v2. Ordinea claselor contează (Python 3.12 evaluează adnotările imediat):
 fiecare schemă e definită ÎNAINTE de a fi folosită în alta."""
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import List, Literal, Optional
 
@@ -231,6 +231,13 @@ class PlataResponse(BaseModel):
     @classmethod
     def _tip(cls, v):
         return v or "natura"
+
+    @field_validator("data_operatiune")
+    @classmethod
+    def _utc(cls, v):
+        # în baza de date ora e salvată în UTC fără fus orar; o marcăm explicit ca UTC,
+        # altfel browserul ar citi-o ca oră locală (plățile de după miezul nopții ar apărea cu o zi mai devreme)
+        return v.replace(tzinfo=timezone.utc) if v is not None and v.tzinfo is None else v
 
     @field_validator("suma_lei", "pret_lei_kg", mode="before")
     @classmethod

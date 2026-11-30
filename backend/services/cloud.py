@@ -1,5 +1,6 @@
 """Arhiva de documente în Cloudinary. Fiecare fișier are public_id = "<arendas_id>_<nume>"."""
 import re
+from datetime import datetime
 import unicodedata
 
 import cloudinary
@@ -56,15 +57,23 @@ def listeaza(arendas_id: int) -> list[dict]:
     return fisiere
 
 
-def incarca(arendas_id: int, fisier, nume_fisier: str) -> dict:
+def _public_id(arendas_id: int, baza: str, ext: str, raw: bool) -> str:
+    return f"{prefix(arendas_id)}{baza}.{ext}" if raw else f"{prefix(arendas_id)}{baza}"
+
+
+def incarca(arendas_id: int, fisier: bytes, nume_fisier: str) -> dict:
     baza, ext = nume_sigur(nume_fisier)
     # Documentele Office merg ca "raw" (păstrând extensia); PDF/imagini ca "image" (previzualizare)
-    if ext in {"doc", "docx", "xls", "xlsx"}:
-        rez = cloudinary.uploader.upload(fisier, public_id=f"{prefix(arendas_id)}{baza}.{ext}",
-                                         resource_type="raw", overwrite=False, unique_filename=False)
-    else:
-        rez = cloudinary.uploader.upload(fisier, public_id=f"{prefix(arendas_id)}{baza}",
-                                         resource_type="image", overwrite=False, unique_filename=False)
+    raw = ext in {"doc", "docx", "xls", "xlsx"}
+    tip = "raw" if raw else "image"
+    rez = cloudinary.uploader.upload(fisier, public_id=_public_id(arendas_id, baza, ext, raw),
+                                     resource_type=tip, overwrite=False, unique_filename=False)
+    if rez.get("existing"):
+        # Exista deja un document cu acest nume: Cloudinary NU îl înlocuiește și nu dă eroare,
+        # deci noul fișier s-ar pierde. Îl salvăm cu un sufix de dată/oră.
+        sufix = datetime.now().strftime("%Y%m%d_%H%M%S")
+        rez = cloudinary.uploader.upload(fisier, public_id=_public_id(arendas_id, f"{baza}_{sufix}", ext, raw),
+                                         resource_type=tip, overwrite=False, unique_filename=False)
     return {"public_id": rez.get("public_id"), "url": rez.get("secure_url")}
 
 

@@ -11,7 +11,10 @@ import openpyxl
 from docx import Document
 from docx.enum.section import WD_ORIENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
-from docx.oxml.ns import qn
+from docx.oxml import parse_xml
+from docx.oxml.ns import nsdecls, qn
+from lxml import etree
+from xml.sax.saxutils import escape as xml_escape
 from docx.shared import Cm, Pt
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
@@ -67,6 +70,19 @@ def tabel_primarie(arendasi) -> bytes:
             run.font.bold = True
             run.font.size = Pt(8)
 
+    # Rândurile se construiesc direct ca XML Word (de ~10× mai rapid decât celulă cu celulă prin python-docx;
+    # contează pe Render, unde serverul gratuit are doar o fracțiune de procesor). Aspectul e identic.
+    proprietati_coloane = [etree.tostring(tc.tcPr).decode() if tc.tcPr is not None else "" for tc in table.rows[0]._tr.tc_lst]
+
+    def rand(celule):
+        """celule: listă de (text, bold, mărime_pt sau None); '\\n' în text = rând nou în celulă."""
+        bucati = []
+        for (text, bold, marime), tc_pr in zip(celule, proprietati_coloane):
+            r_pr = ("<w:b/>" if bold else "") + (f'<w:sz w:val="{marime * 2}"/><w:szCs w:val="{marime * 2}"/>' if marime else "")
+            linii = '<w:br/>'.join(f'<w:t xml:space="preserve">{xml_escape(linie)}</w:t>' for linie in text.split("\n"))
+            bucati.append(f"<w:tc>{tc_pr}<w:p><w:r><w:rPr>{r_pr}</w:rPr>{linii}</w:r></w:p></w:tc>")
+        table._tbl.append(parse_xml(f'<w:tr {nsdecls("w")}>{"".join(bucati)}</w:tr>'))
+
     total_general = calcule.ZERO
     nr_crt = 1
     for om in sorted(arendasi, key=lambda x: _txt(x.nume_complet).lower()):
@@ -76,39 +92,27 @@ def tabel_primarie(arendasi) -> bytes:
         if suprafata <= 0:
             continue
         total_general += suprafata
-
-        cells = table.add_row().cells
-        cells[0].text = str(nr_crt)
-        cells[1].paragraphs[0].add_run(_txt(om.nume_complet, "-")).font.bold = True
-        cells[2].text = "\n".join(
+        terenuri = "\n".join(
             f"T. {_txt(t.tarlaua, '...')}, P. {_txt(t.parcela, '...')} ({calcule.rotunjeste_ha(t.suprafata_ha):.2f} ha)"
             for t in om.terenuri
         )
-        cells[3].text = _txt(om.cnp, "..............")
-        cells[4].text = _txt(om.nr_data_contract, "......./..........")
-        cells[5].text = _txt(om.durata_contract, "7")
-        cells[6].text = f"{suprafata:.4f}"
-        cells[7].text = f"{suprafata:.4f}"
-        for i in range(8, 13):
-            cells[i].text = "-"
-        cells[13].text = _txt(om.nume_complet, "-")
-
-        for cell in cells:
-            for paragraph in cell.paragraphs:
-                for run in paragraph.runs:
-                    if not run.font.bold:
-                        run.font.size = Pt(9)
+        rand([
+            (str(nr_crt), False, 9),
+            (_txt(om.nume_complet, "-"), True, None),  # numele: îngroșat, mărimea implicită (ca înainte)
+            (terenuri, False, 9),
+            (_txt(om.cnp, ".............."), False, 9),
+            (_txt(om.nr_data_contract, "......./.........."), False, 9),
+            (_txt(om.durata_contract, "7"), False, 9),
+            (f"{suprafata:.4f}", False, 9),
+            (f"{suprafata:.4f}", False, 9),
+            *[("-", False, 9)] * 5,
+            (_txt(om.nume_complet, "-"), False, 9),
+        ])
         nr_crt += 1
 
-    total = table.add_row().cells
-    total[1].text = "TOTAL"
-    total[6].text = f"{calcule.rotunjeste_ha(total_general):.4f}"
-    total[7].text = f"{calcule.rotunjeste_ha(total_general):.4f}"
-    for cell in total:
-        for paragraph in cell.paragraphs:
-            for run in paragraph.runs:
-                run.font.bold = True
-                run.font.size = Pt(9)
+    total_txt = f"{calcule.rotunjeste_ha(total_general):.4f}"
+    rand([("", True, 9), ("TOTAL", True, 9), *[("", True, 9)] * 4, (total_txt, True, 9), (total_txt, True, 9),
+          *[("", True, 9)] * 6])
 
     doc.add_paragraph("\n")
     p_semn = doc.add_paragraph()

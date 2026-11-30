@@ -52,7 +52,7 @@ def ruleaza_migrari() -> None:
         conn.execute(text("UPDATE arendasi SET cnp = NULL WHERE cnp LIKE 'LIPSA%' OR TRIM(cnp) = ''"))
 
         # Rotunjim zgomotul de virgulă mobilă acumulat în coloanele Float vechi
-        conn.execute(text("UPDATE terenuri SET suprafata_ha = ROUND(CAST(suprafata_ha AS NUMERIC), 4) WHERE suprafata_ha IS NOT NULL"))
+        conn.execute(text("UPDATE terenuri SET suprafata_ha = ROUND(CAST(suprafata_ha AS NUMERIC), 4) WHERE suprafata_ha IS NOT NULL AND suprafata_ha <> ROUND(CAST(suprafata_ha AS NUMERIC), 4)"))
 
         if dialect == "postgresql":
             tip_sup = str(_coloane(insp, "terenuri")["suprafata_ha"]["type"]).upper()
