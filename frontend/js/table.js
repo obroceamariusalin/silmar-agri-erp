@@ -78,12 +78,14 @@ export class DataTable {
       const activ = this.sort?.key === c.key;
       const aria = activ ? (this.sort.dir === 1 ? "ascending" : "descending") : null;
       const ic = activ ? (this.sort.dir === 1 ? "sort-up" : "sort-down") : "chevron-expand";
-      return html`<th class="${c.align || ""}" ${aria ? html`aria-sort="${aria}"` : ""}>
+      return html`<th class="${[c.align, c.ascunde ? `hide-lt-${c.ascunde}` : "", c.mobile === "title" ? "col-titlu" : ""].filter(Boolean).join(" ")}" ${aria ? html`aria-sort="${aria}"` : ""}>
         ${sortabil ? html`<button type="button" class="dt-sort" data-sort="${c.key}" ${aria ? html`aria-sort="${aria}"` : ""}>${c.label}${icon(ic)}</button>` : c.label}
       </th>`;
     };
     const td = (c, r) => {
-      const cls = [c.align, c.mobile === "title" ? "m-title" : "", c.mobile === "hide" ? "m-hide" : "", c.mobile === "actions" ? "m-actions" : ""].filter(Boolean).join(" ");
+      // ascunde: N = coloana dispare pe ecrane mai înguste de N px (tabletă / laptop mic); pe telefon rândul devine card și o arată
+      const cls = [c.align, c.mobile === "title" ? "m-title col-titlu" : "", c.mobile === "hide" ? "m-hide" : "",
+        c.mobile === "actions" ? "m-actions" : "", c.ascunde ? `hide-lt-${c.ascunde}` : ""].filter(Boolean).join(" ");
       const continut = c.render ? c.render(r) : (c.value ? c.value(r) : r[c.key]);
       return html`<td class="${cls}" data-label="${c.label}">${continut}</td>`;
     };
@@ -107,7 +109,7 @@ export class DataTable {
           </tbody>
           ${areFooter && total ? html`<tfoot><tr>
             ${this.selectable ? html`<td class="w-check"></td>` : ""}
-            ${this.columns.map((c) => html`<td class="${c.align || ""}" data-label="${c.footer ? c.label : ""}">${c.footer ? c.footer(rows) : ""}</td>`)}
+            ${this.columns.map((c) => html`<td class="${[c.align, c.ascunde ? `hide-lt-${c.ascunde}` : ""].filter(Boolean).join(" ")}" data-label="${c.footer ? c.label : ""}">${c.footer ? c.footer(rows) : ""}</td>`)}
           </tr></tfoot>` : ""}
         </table>
       </div>

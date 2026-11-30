@@ -33,15 +33,15 @@ export function mount(el) {
     columns: [
       { key: "tarla", label: "Tarla", mobile: "title", value: (t) => `${t.tarlaua || ""} ${t.parcela || ""}`, csv: (t) => t.tarlaua,
         render: (t) => html`<span class="cell-title">T. ${t.tarlaua || "—"}</span><span class="cell-sub" style="margin-left:6px">P. ${t.parcela || "—"}</span>` },
-      { key: "parcela", label: "Parcelă", value: (t) => t.parcela || "", mobile: "hide" },
-      { key: "comuna", label: "Comuna", value: (t) => t.comuna || "", render: (t) => t.comuna || "—" },
+      { key: "parcela", label: "Parcelă", value: (t) => t.parcela || "", mobile: "hide", ascunde: 1440 },
+      { key: "comuna", label: "Comuna", ascunde: 960, value: (t) => t.comuna || "", render: (t) => t.comuna || "—" },
       { key: "ha", label: "Suprafață", align: "right", value: (t) => t.suprafata_ha, render: (t) => html`<span class="num">${fmtHa(t.suprafata_ha)}</span>`,
         footer: (rows) => html`<span class="num">${fmtHa(sumHa(rows.map((t) => t.suprafata_ha)))}</span>` },
       { key: "proprietar", label: "Proprietar", value: (t) => t.proprietar.nume_complet,
         render: (t) => html`<div class="cell-title" style="font-weight:500">${t.proprietar.nume_complet}</div>` },
       { key: "act", label: "", sortable: false, align: "right", mobile: "actions", csv: false,
         render: (t) => html`<div class="row-actions"><button class="btn btn-ghost btn-sm btn-icon" data-edit="${t.id}" aria-label="Editează">${icon("pencil")}</button>
-          <button class="btn btn-ghost btn-sm" data-open="${t.proprietar.id}">Dosar ${icon("chevron-right")}</button></div>` },
+          <button class="btn btn-ghost btn-sm dt-act" data-open="${t.proprietar.id}" title="Deschide dosarul" aria-label="Deschide dosarul"><span class="dt-act-label">Dosar</span>${icon("chevron-right")}</button></div>` },
     ],
   });
 

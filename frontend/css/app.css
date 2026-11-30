@@ -300,7 +300,14 @@ input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--brand-60
 /* ------------------------------------------------------------- Tabel de date */
 .dt-wrap { overflow-x: auto; }
 .dt { width: 100%; border-collapse: separate; border-spacing: 0; }
-.dt th, .dt td { padding: 12px 16px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border); }
+.dt th, .dt td { padding: 12px 14px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border); }
+.dt th.col-titlu, .dt td.col-titlu { min-width: 190px; }
+.dt td.num-col, .dt td .num { white-space: nowrap; }
+/* Coloane secundare ascunse pe ecrane înguste (tabletă, laptop mic). Pe telefon (≤ 720 px) rândurile devin carduri și le arată. */
+@media (min-width: 721px) and (max-width: 1439px) { .dt .hide-lt-1440 { display: none; } }
+@media (min-width: 721px) and (max-width: 1279px) { .dt .hide-lt-1280 { display: none; } }
+@media (min-width: 721px) and (max-width: 1099px) { .dt .hide-lt-1100 { display: none; } }
+@media (min-width: 721px) and (max-width: 959px)  { .dt .hide-lt-960 { display: none; } }
 .dt thead th {
   position: sticky; top: 0; z-index: 1;
   background: var(--surface-2); color: var(--text-2);
@@ -551,4 +558,21 @@ body.modal-open { overflow: hidden; }
   .sidebar, .topbar, .bottom-nav, .bulkbar, .toolbar, .dt-pager, .btn { display: none !important; }
   .app { display: block; }
   .card { box-shadow: none; border: 0; }
+}
+
+/* ------------------------------------------------------------- Reparații de așezare (audit) */
+/* Buton de acțiune din tabel: doar iconiță pe desktop/tabletă (rândul întreg deschide dosarul), cu text pe telefon */
+.dt-act-label { display: none; }
+@media (max-width: 720px) { .dt-act-label { display: inline; } }
+
+/* Elementele din grile nu mai împing pagina în lățime când au text lung */
+.grid > *, .kpis > * { min-width: 0; }
+.list-item .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Bara de sus pe telefon: titlul și selectorul de an încap și pe ecrane de 320 px */
+.topbar-title { min-width: 0; }
+.topbar-title h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 480px) {
+  #an-agricol { max-width: 46vw; padding-right: 28px; text-overflow: ellipsis; }
+  .topbar { gap: 8px; }
 }

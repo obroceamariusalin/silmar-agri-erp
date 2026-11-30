@@ -83,10 +83,10 @@ export function mount(el) {
     columns: [
       { key: "nume", label: "Arendaș", mobile: "title", value: (r) => r.om.nume_complet,
         render: (r) => html`<div class="cell-title">${r.om.nume_complet}</div><div class="cell-sub">${r.om.localitate || "—"}</div>` },
-      { key: "ha", label: "Suprafață", align: "right", value: (r) => r.ha, render: (r) => html`<span class="num">${fmtHa(r.ha)}</span>`,
+      { key: "ha", label: "Suprafață", align: "right", ascunde: 960, value: (r) => r.ha, render: (r) => html`<span class="num">${fmtHa(r.ha)}</span>`,
         footer: (rows) => html`<span class="num">${fmtHa(sumHa(rows.map((r) => r.ha)))}</span>` },
       { key: "cereala", label: "Cereală", value: (r) => r.cer, render: (r) => badgeCereala(r.cer) },
-      { key: "datorat", label: "Datorat", align: "right", value: (r) => r.dat, render: (r) => html`<span class="num">${fmtKg(r.dat)}</span>`,
+      { key: "datorat", label: "Datorat", align: "right", ascunde: 1440, value: (r) => r.dat, render: (r) => html`<span class="num">${fmtKg(r.dat)}</span>`,
         footer: (rows) => html`<span class="num">${fmtKg(rows.reduce((s, r) => s + r.dat, 0))}</span>` },
       { key: "platit", label: "Plătit", align: "right", value: (r) => r.plat, render: (r) => html`<span class="num" style="color:var(--ok)">${fmtKg(r.plat)}</span>`,
         footer: (rows) => html`<span class="num">${fmtKg(rows.reduce((s, r) => s + r.plat, 0))}</span>` },
@@ -95,12 +95,12 @@ export function mount(el) {
         footer: (rows) => html`<span class="num">${fmtKg(rows.reduce((s, r) => s + Math.max(r.rest, 0), 0))}</span>` },
       { key: "status", label: "Status", value: (r) => ["neachitat", "partial", "achitat", "fara_teren"].indexOf(r.status), csv: (r) => STATUS[r.status][2], render: (r) => badgeStatus(r.status) },
       // data+ora completă pentru sortare corectă și între plățile din aceeași zi
-      { key: "ultima", label: "Ultima plată", value: (r) => r.ultima?.data_operatiune || "", csv: (r) => fmtData(r.ultima?.data_operatiune),
+      { key: "ultima", label: "Ultima plată", ascunde: 1100, value: (r) => r.ultima?.data_operatiune || "", csv: (r) => fmtData(r.ultima?.data_operatiune),
         render: (r) => r.ultima
           ? html`<div class="num">${fmtData(r.ultima.data_operatiune)}</div><div class="cell-sub">${r.ultima.tip_plata === "bani" ? fmtLei(r.ultima.suma_lei) : fmtKg(r.ultima.cantitate_kg)}</div>`
           : html`<span class="muted">—</span>` },
       { key: "act", label: "", sortable: false, align: "right", mobile: "actions", csv: false,
-        render: (r) => html`<button class="btn btn-sm" data-open="${r.om.id}">${icon("folder2-open")} Dosar</button>` },
+        render: (r) => html`<button class="btn btn-sm dt-act" data-open="${r.om.id}" title="Deschide dosarul" aria-label="Deschide dosarul">${icon("folder2-open")}<span class="dt-act-label">Dosar</span></button>` },
     ],
   });
 
