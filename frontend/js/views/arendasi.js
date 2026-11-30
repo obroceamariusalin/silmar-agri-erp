@@ -1,7 +1,7 @@
 import { adaugaArendas, contractRapid, deschideDosar, descarcaRaport } from "../dialogs.js";
 import { collator, fmtData, fmtHa, fmtInt, normalizeaza, sumHa } from "../format.js";
 import { haOm, store } from "../store.js";
-import { DataTable } from "../table.js";
+import { DataTable, meniuSortare } from "../table.js";
 import { badgeStatusContract, debounce, html, icon, render } from "../ui.js";
 
 export const titlu = "Arendași";
@@ -34,6 +34,7 @@ export function mount(el) {
           <option value="toate">Toate (inclusiv reziliate)</option>
         </select>
         <select class="select select-sm" data-f="localitate" aria-label="Localitate"></select>
+        <select class="select select-sm" data-sortare aria-label="Sortare"></select>
         <label class="check small"><input type="checkbox" data-f="incomplete" ${filtre.incomplete ? "checked" : ""}> Doar date incomplete</label>
       </div>
       <div data-table></div>
@@ -42,6 +43,7 @@ export function mount(el) {
 
   tabel = new DataTable(root.querySelector("[data-table]"), {
     storageKey: "arendasi", sort: { key: "nume", dir: 1 },
+    sorters: { adaugat: (o) => o.id },  // id-ul crește cu fiecare arendaș nou = ordinea adăugării pe site
     emptyText: "Niciun arendaș nu corespunde filtrelor.", emptyIcon: "people",
     onRowClick: (om) => deschideDosar(om.id),
     columns: [
@@ -60,6 +62,13 @@ export function mount(el) {
     ],
   });
 
+  meniuSortare(root.querySelector("[data-sortare]"), tabel, [
+    { id: "nume", label: "Nume A–Z", sort: { key: "nume", dir: 1 } },
+    { id: "noi", label: "Ultimii adăugați", sort: { key: "adaugat", dir: -1 } },
+    { id: "ordine", label: "Ordinea adăugării", sort: { key: "adaugat", dir: 1 } },
+    { id: "ha", label: "Suprafață (mare → mică)", sort: { key: "ha", dir: -1 } },
+    { id: "expira", label: "Expiră cel mai curând", sort: { key: "expira", dir: 1 } },
+  ]);
   root.querySelector("[data-f=q]").addEventListener("input", debounce((e) => { filtre.q = e.target.value; update(true); }));
   root.querySelectorAll("select[data-f]").forEach((s) => s.addEventListener("change", (e) => { filtre[e.target.dataset.f] = e.target.value; update(true); }));
   root.querySelector("[data-f=incomplete]").addEventListener("change", (e) => { filtre.incomplete = e.target.checked; update(true); });

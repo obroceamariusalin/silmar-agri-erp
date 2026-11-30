@@ -10,8 +10,9 @@ import { salveazaBlob } from "./api.js";
 export class DataTable {
   constructor(container, { columns, rowKey = (r) => r.id, pageSize = 25, selectable = false,
     onRowClick = null, onSelect = null, emptyText = "Nicio înregistrare.", emptyIcon = "inbox",
-    sort = null, storageKey = null } = {}) {
-    Object.assign(this, { container, columns, rowKey, selectable, onRowClick, onSelect, emptyText, emptyIcon, storageKey });
+    sort = null, storageKey = null, sorters = {}, onSortChange = null } = {}) {
+    // sorters: criterii de sortare fără coloană proprie, ex. { adaugat: (r) => r.id }
+    Object.assign(this, { container, columns, rowKey, selectable, onRowClick, onSelect, emptyText, emptyIcon, storageKey, sorters, onSortChange });
     this.rows = [];
     this.page = 1;
     this.selected = new Set();
@@ -39,11 +40,19 @@ export class DataTable {
   getSelected() { return [...this.selected]; }
   clearSelection() { this.selected.clear(); this.render(); this.onSelect?.([]); }
 
+  /** Setează sortarea din cod (ex. din meniul „Sortare”); null = ordinea primită. */
+  setSort(sort) {
+    this.sort = sort;
+    this.page = 1;
+    this._persist();
+    this.render();
+  }
+
   sorted() {
     if (!this.sort) return this.rows;
     const col = this.columns.find((c) => c.key === this.sort.key);
-    if (!col) return this.rows;
-    const val = col.value || ((r) => r[col.key]);
+    const val = col ? (col.value || ((r) => r[col.key])) : this.sorters[this.sort.key];
+    if (!val) return this.rows;
     const dir = this.sort.dir;
     return [...this.rows].sort((a, b) => {
       const x = val(a), y = val(b);
@@ -125,6 +134,7 @@ export class DataTable {
         this.sort = this.sort?.key === key ? (this.sort.dir === 1 ? { key, dir: -1 } : null) : { key, dir: 1 };
         this._persist();
         this.render();
+        this.onSortChange?.(this.sort);
         return;
       }
       const pg = e.target.closest("[data-page]");
@@ -174,4 +184,27 @@ export class DataTable {
     }
     salveazaBlob(new Blob(["﻿" + linii.join("\r\n")], { type: "text/csv;charset=utf-8" }), numeFisier);
   }
+}
+
+/**
+ * Meniu „Sortare” legat de un DataTable.
+ * optiuni: [{ id, label, sort: { key, dir } }] — `key` poate fi o coloană sau un `sorters` al tabelului.
+ * Click-ul pe un cap de coloană afișează „Personalizată”; alegerea din meniu se memorează (storageKey).
+ */
+export function meniuSortare(select, tabel, optiuni) {
+  const potriveste = (s) => optiuni.find((o) => s && o.sort.key === s.key && o.sort.dir === s.dir);
+  const deseneaza = () => {
+    const activ = potriveste(tabel.sort);
+    render(select, html`
+      ${activ ? "" : html`<option value="" selected>Sortare: personalizată</option>`}
+      ${optiuni.map((o) => html`<option value="${o.id}" ${activ?.id === o.id ? "selected" : ""}>Sortare: ${o.label}</option>`)}`);
+  };
+  select.addEventListener("change", () => {
+    const o = optiuni.find((x) => x.id === select.value);
+    if (o) tabel.setSort({ ...o.sort });
+    deseneaza();
+  });
+  const anterior = tabel.onSortChange;
+  tabel.onSortChange = (s) => { anterior?.(s); deseneaza(); };
+  deseneaza();
 }

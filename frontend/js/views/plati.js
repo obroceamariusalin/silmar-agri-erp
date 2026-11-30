@@ -1,10 +1,10 @@
 import { api } from "../api.js";
 import { deschideDosar, descarcaRaport } from "../dialogs.js";
-import { collator, fmtHa, fmtInt, fmtKg, fmtLei, normalizeaza, parseNr, roundKg, sumHa } from "../format.js";
+import { collator, fmtData, fmtHa, fmtInt, fmtKg, fmtLei, normalizeaza, parseNr, roundKg, sumHa } from "../format.js";
 import {
   activInAn, cereala, datorat, haOm, incarcaArendasi, leiPlatit, memoreazaPret, platit, rest, statusPlata, store, ultimulPret,
 } from "../store.js";
-import { DataTable } from "../table.js";
+import { DataTable, meniuSortare } from "../table.js";
 import { $, badgeCereala, confirma, cuIncarcare, debounce, eroare, html, icon, ok, render } from "../ui.js";
 
 export const titlu = "Plăți arendă";
@@ -19,6 +19,16 @@ const STATUS = {
   neachitat: ["danger", "exclamation-circle", "Neachitat"],
   fara_teren: ["", "dash-circle", "Fără teren"],
 };
+/** Cea mai recentă plată a arendașului în anul agricol selectat (după data operațiunii, apoi id). */
+function ultimaPlata(om) {
+  let ultima = null;
+  for (const p of om.plati) {
+    if (p.anul_agricol !== store.an) continue;
+    if (!ultima || (p.data_operatiune || "") > (ultima.data_operatiune || "")
+        || ((p.data_operatiune || "") === (ultima.data_operatiune || "") && p.id > ultima.id)) ultima = p;
+  }
+  return ultima;
+}
 const badgeStatus = (s) => { const [c, i, t] = STATUS[s]; return html`<span class="badge ${c ? `badge-${c}` : ""}">${icon(i)}${t}</span>`; };
 
 export function mount(el) {
@@ -42,6 +52,7 @@ export function mount(el) {
           <option value="">Toate statusurile</option><option value="neachitat">Neachitat</option><option value="partial">Parțial</option><option value="achitat">Achitat</option>
         </select>
         <select class="select select-sm" data-f="localitate" aria-label="Localitate"></select>
+        <select class="select select-sm" data-sortare aria-label="Sortare"></select>
       </div>
       <div class="chips" data-chips></div>
       <div data-table></div>
@@ -60,6 +71,7 @@ export function mount(el) {
 
   tabel = new DataTable(root.querySelector("[data-table]"), {
     storageKey: "plati", selectable: true, sort: { key: "nume", dir: 1 },
+    sorters: { adaugat: (r) => r.om.id },
     emptyText: "Niciun arendaș nu corespunde filtrelor.", emptyIcon: "search",
     onRowClick: (r) => deschideDosar(r.om.id, "plati"),
     onSelect: (ids) => {
@@ -82,10 +94,23 @@ export function mount(el) {
         render: (r) => html`<span class="num strong" style="color:${r.rest > 0.5 ? "var(--danger)" : "var(--muted)"}">${fmtKg(Math.max(r.rest, 0))}</span>`,
         footer: (rows) => html`<span class="num">${fmtKg(rows.reduce((s, r) => s + Math.max(r.rest, 0), 0))}</span>` },
       { key: "status", label: "Status", value: (r) => ["neachitat", "partial", "achitat", "fara_teren"].indexOf(r.status), csv: (r) => STATUS[r.status][2], render: (r) => badgeStatus(r.status) },
+      // data+ora completă pentru sortare corectă și între plățile din aceeași zi
+      { key: "ultima", label: "Ultima plată", value: (r) => r.ultima?.data_operatiune || "", csv: (r) => fmtData(r.ultima?.data_operatiune),
+        render: (r) => r.ultima
+          ? html`<div class="num">${fmtData(r.ultima.data_operatiune)}</div><div class="cell-sub">${r.ultima.tip_plata === "bani" ? fmtLei(r.ultima.suma_lei) : fmtKg(r.ultima.cantitate_kg)}</div>`
+          : html`<span class="muted">—</span>` },
       { key: "act", label: "", sortable: false, align: "right", mobile: "actions", csv: false,
         render: (r) => html`<button class="btn btn-sm" data-open="${r.om.id}">${icon("folder2-open")} Dosar</button>` },
     ],
   });
+
+  meniuSortare(root.querySelector("[data-sortare]"), tabel, [
+    { id: "nume", label: "Nume A–Z", sort: { key: "nume", dir: 1 } },
+    { id: "ultima", label: "Ultima plată făcută", sort: { key: "ultima", dir: -1 } },
+    { id: "noi", label: "Ultimii adăugați", sort: { key: "adaugat", dir: -1 } },
+    { id: "ordine", label: "Ordinea adăugării", sort: { key: "adaugat", dir: 1 } },
+    { id: "rest", label: "Rest de plată (mare → mic)", sort: { key: "rest", dir: -1 } },
+  ]);
 
   const aplica = () => update(true);
   root.querySelector("[data-f=q]").addEventListener("input", debounce((e) => { filtre.q = e.target.value; aplica(); }));
@@ -156,6 +181,7 @@ export function update(resetPage = false) {
   const q = normalizeaza(filtre.q.trim());
   const rows = store.arendasi.filter((om) => activInAn(om)).map((om) => ({
     om, ha: haOm(om), cer: cereala(om), dat: datorat(om), plat: platit(om), rest: rest(om), status: statusPlata(om), lei: leiPlatit(om),
+    ultima: ultimaPlata(om),
   })).filter((r) =>
     (!q || normalizeaza(`${r.om.nume_complet} ${r.om.cnp || ""} ${r.om.adresa || ""}`).includes(q)) &&
     (!filtre.cereala || r.cer === filtre.cereala) &&
