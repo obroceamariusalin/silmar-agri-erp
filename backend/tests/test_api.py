@@ -303,3 +303,82 @@ def test_an_agricol_curent():
     assert an_agricol_curent(date(2026, 10, 1)) == 2027   # după recoltă: sezonul 2027
     assert an_agricol_curent(date(2026, 11, 30)) == 2027
     assert an_agricol_curent(date(2027, 3, 15)) == 2027
+
+
+def test_magazie_situatie_si_report(client):
+    om = client.post("/api/arendasi", json={"nume_complet": "Magazie Test", "terenuri": [
+        {"tarlaua": "1", "parcela": "1", "suprafata_ha": "2"}]}).json()           # 1200 kg datorat
+    # anul 2029: intrare 10.000 kg grâu, arendă 500 kg, vânzare 3.000 kg la 1,10
+    assert client.post("/api/magazie/miscari", json={"an_agricol": 2029, "data": "2029-07-10", "tip": "intrare", "produs": "grau", "cantitate_kg": "10000"}).status_code == 201
+    client.post(f"/api/arendasi/{om['id']}/plati", json={"cantitate_kg": 500, "anul_agricol": 2029})
+    r = client.post("/api/magazie/miscari", json={"an_agricol": 2029, "data": "2029-08-01", "tip": "vanzare", "produs": "grau", "cantitate_kg": "3000"})
+    assert r.status_code == 422 and "prețul" in r.json()["detail"]
+    v = client.post("/api/magazie/miscari", json={"an_agricol": 2029, "data": "2029-08-01", "tip": "vanzare", "produs": "grau",
+                                                "cantitate_kg": "3000", "pret_lei_kg": "1,10", "partener": "Cerealcom"}).json()
+    # sămânța se ține separat
+    assert client.post("/api/magazie/miscari", json={"an_agricol": 2029, "data": "2029-07-12", "tip": "intrare", "produs": "grau_samanta", "cantitate_kg": "800"}).status_code == 201
+    s = client.get("/api/magazie/situatie?an=2029").json()
+    g = next(p for p in s["produse"] if p["produs"] == "grau")
+    sam = next(p for p in s["produse"] if p["produs"] == "grau_samanta")
+    assert sam["intrari"] == 800 and sam["ramas"] == 800
+    assert g["intrari"] == 10000 and g["vandut_kg"] == 3000 and g["vandut_lei"] == 3300
+    # arenda și vânzările pleacă direct din câmp: NU scad din magazie, dar intră în totalul recoltat
+    # total recoltat grâu = magazie 10.000 + sămânță 800 + arendă 500 + vândut 3.000
+    assert g["arenda"] == 500 and g["intrat_samanta"] == 800 and g["ramas"] == 10000
+    assert g["recoltat_total"] == 14300
+    assert g["arenda_ramasa"] >= 700   # include și arendașii din celelalte teste
+    # anul următor pornește de la zero (ce rămâne merge la animale)
+    g30 = next(p for p in client.get("/api/magazie/situatie?an=2030").json()["produse"] if p["produs"] == "grau")
+    assert g30["intrari"] == 0 and g30["ramas"] == 0
+
+    # ștergere -> coș -> restaurare
+    assert client.delete(f"/api/magazie/miscari/{v['id']}").status_code == 200
+    cos = client.get("/api/cos").json()
+    intrare = next(c for c in cos if c["tip"] == "miscare_magazie")
+    assert "Vânzare" in intrare["descriere"]
+    assert client.post(f"/api/cos/{intrare['id']}/restaurare").status_code == 200
+    assert len(client.get("/api/magazie/miscari?an=2029").json()) == 3
+
+    # raportul sezonului include magazia
+    sz = client.get("/api/statistici/sezon?an=2029").json()
+    assert sz["magazie"]["total_vanzari_lei"] == 3300 and sz["plati"]["platit_kg"] >= 500
+    client.delete(f"/api/arendasi/{om['id']}")
+
+
+def test_cos_dosar_complet(client):
+    om = client.post("/api/arendasi", json={"nume_complet": "Cos Test", "cnp": cnp_valid("190010112399"), "terenuri": [
+        {"tarlaua": "9", "parcela": "9", "suprafata_ha": "1,5"}]}).json()
+    client.post(f"/api/arendasi/{om['id']}/plati", json={"cantitate_kg": 100, "anul_agricol": 2027})
+    client.post(f"/api/arendasi/{om['id']}/preferinte", json={"anul_agricol": 2027, "tip_cereala": "porumb"})
+    assert client.delete(f"/api/arendasi/{om['id']}").status_code == 200
+    assert client.get(f"/api/arendasi/{om['id']}").status_code == 404
+    intrare = next(c for c in client.get("/api/cos").json() if c["tip"] == "arendas" and "Cos Test" in c["descriere"])
+    # între timp altcineva primește același CNP -> restaurarea e refuzată cu mesaj clar
+    alt = client.post("/api/arendasi", json={"nume_complet": "Alt Om", "cnp": om["cnp"]}).json()
+    r = client.post(f"/api/cos/{intrare['id']}/restaurare")
+    assert r.status_code == 409 and "Alt Om" in r.json()["detail"]
+    client.delete(f"/api/arendasi/{alt['id']}")
+    r = client.post(f"/api/cos/{intrare['id']}/restaurare")
+    assert r.status_code == 200
+    om_id = r.json()["arendas_id"]
+    d = client.get(f"/api/arendasi/{om_id}").json()
+    assert d["suprafata_totala"] == 1.5 and len(d["plati"]) == 1 and d["preferinte"][0]["tip_cereala"] == "porumb"
+    # teren șters și restaurat
+    t = d["terenuri"][0]["id"]
+    client.delete(f"/api/terenuri/{t}")
+    it = next(c for c in client.get("/api/cos").json() if c["tip"] == "teren")
+    assert client.post(f"/api/cos/{it['id']}/restaurare").json()["arendas_id"] == om_id
+    assert client.get(f"/api/arendasi/{om_id}").json()["suprafata_totala"] == 1.5
+    client.delete(f"/api/arendasi/{om_id}")
+
+
+def test_comparatie_ani(client):
+    om = client.post("/api/arendasi", json={"nume_complet": "Comparatie Test", "terenuri": [
+        {"tarlaua": "3", "parcela": "3", "suprafata_ha": 1}]}).json()
+    client.post(f"/api/arendasi/{om['id']}/preferinte", json={"anul_agricol": 2026, "tip_cereala": "grau"})
+    client.post(f"/api/arendasi/{om['id']}/preferinte", json={"anul_agricol": 2027, "tip_cereala": "bani"})
+    c = client.get("/api/statistici/comparatie?a=2026&b=2027").json()
+    assert any(s["nume"] == "Comparatie Test" and s["de_la"] == "grau" and s["la"] == "bani" for s in c["schimbari_cereala"])
+    assert "Comparatie Test" in c["b"]["adaugati_lista"]          # creat azi -> intră în anul agricol 2027
+    assert c["b"]["adaugati"] >= 1 and "preferinte" in c["a"]
+    client.delete(f"/api/arendasi/{om['id']}")

@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, Column, Date, DateTime, ForeignKey, Integer, Numeric, String, UniqueConstraint
+from sqlalchemy import Boolean, Column, Date, DateTime, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import relationship
 
 from database import Base
@@ -45,6 +45,8 @@ class Arendas(Base):
     data_reziliere = Column(Date, nullable=True)
     motiv_reziliere = Column(String, nullable=True)
     arendas_precedent_id = Column(Integer, ForeignKey("arendasi.id", ondelete="SET NULL"), nullable=True)
+    # când a fost adăugat dosarul în aplicație (NULL pentru dosarele existente înainte de această evidență)
+    creat_la = Column(DateTime, default=_utcnow, nullable=True)
 
     terenuri = relationship("Teren", back_populates="proprietar", cascade="all, delete-orphan", order_by="Teren.id")
     plati = relationship("Plata", back_populates="arendas", cascade="all, delete-orphan", order_by="Plata.id")
@@ -107,6 +109,35 @@ class IstoricTeren(Base):
     data = Column(Date)
     motiv = Column(String, nullable=True)
     creat_la = Column(DateTime, default=_utcnow)
+
+
+class MiscareMagazie(Base):
+    """Mișcările de cereale introduse manual: intrări (recoltă, cumpărări) și ieșiri (vânzări, alte ieșiri).
+    Ieșirile pentru arendă NU se introduc aici: se calculează automat din plățile în natură."""
+    __tablename__ = "miscari_magazie"
+
+    id = Column(Integer, primary_key=True)
+    an_agricol = Column(Integer, index=True, nullable=False)
+    data = Column(Date, nullable=False)
+    tip = Column(String, nullable=False)        # intrare | vanzare | iesire
+    produs = Column(String, nullable=False)     # grau | porumb | grau_samanta | porumb_samanta | floarea_soarelui | orz | rapita | altul
+    cantitate_kg = Column(Numeric(14, 2, asdecimal=True), nullable=False)
+    pret_lei_kg = Column(Numeric(10, 4, asdecimal=True), nullable=True)   # doar la vânzări
+    partener = Column(String, nullable=True)
+    observatii = Column(String, nullable=True)
+    creat_la = Column(DateTime, default=_utcnow)
+
+
+class CosGunoi(Base):
+    """Copia unei înregistrări șterse, recuperabilă 30 de zile."""
+    __tablename__ = "cos_gunoi"
+
+    id = Column(Integer, primary_key=True)
+    tip = Column(String, nullable=False)          # arendas | teren | plata | miscare_magazie
+    descriere = Column(String, nullable=False)
+    date_json = Column(Text, nullable=False)
+    sters_la = Column(DateTime, default=_utcnow, index=True)
+    sters_de = Column(String, nullable=True)
 
 
 class JurnalCamp(Base):

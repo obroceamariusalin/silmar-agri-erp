@@ -6,7 +6,8 @@ import schemas
 from config import log
 from database import get_db
 from routers.common import arendas_sau_404, query_arendasi, reincarca
-from services import calcule, cloud
+from security import get_current_user
+from services import calcule, cloud, cos
 
 router = APIRouter(prefix="/api/arendasi", tags=["arendași"])
 
@@ -57,9 +58,11 @@ def editeaza_arendas(arendas_id: int, date: schemas.ArendasUpdate, db: Session =
 
 
 @router.delete("/{arendas_id}")
-def sterge_arendas(arendas_id: int, sterge_documente: bool = False, db: Session = Depends(get_db)):
+def sterge_arendas(arendas_id: int, sterge_documente: bool = False, db: Session = Depends(get_db),
+                   user: models.User = Depends(get_current_user)):
     om = arendas_sau_404(db, arendas_id)
     nume = om.nume_complet
+    cos.pune_in_cos(db, "arendas", om, f"Dosar {nume} ({len(om.terenuri)} terenuri, {len(om.plati)} plăți)", user.username)
     db.delete(om)
     db.commit()
     if sterge_documente:

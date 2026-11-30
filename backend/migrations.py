@@ -34,6 +34,7 @@ def ruleaza_migrari() -> None:
             "ci_seria": "VARCHAR", "ci_numar": "VARCHAR", "ci_eliberat": "VARCHAR", "ci_data": "VARCHAR",
             "stare": "VARCHAR DEFAULT 'activ'", "data_reziliere": "DATE", "motiv_reziliere": "VARCHAR",
             "arendas_precedent_id": "INTEGER REFERENCES arendasi(id) ON DELETE SET NULL",
+            "creat_la": "TIMESTAMP",
         }
         for nume, tip in coloane_noi.items():
             if nume not in col_arendasi:

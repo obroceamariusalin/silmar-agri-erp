@@ -520,3 +520,81 @@ class ContractRapidCreate(BaseModel):
     @classmethod
     def _txt(cls, v):
         return _text_optional(v, 300, "Câmpul") or "..."
+
+
+# ---------------------------------------------------------------- Magazie
+ProdusMagazie = Literal["grau", "porumb", "grau_samanta", "porumb_samanta", "floarea_soarelui", "orz", "rapita", "altul"]
+TipMiscare = Literal["intrare", "vanzare", "iesire"]
+
+
+class MiscareCreate(BaseModel):
+    an_agricol: int
+    data: date
+    tip: TipMiscare
+    produs: ProdusMagazie
+    cantitate_kg: Decimal
+    pret_lei_kg: Optional[Decimal] = None
+    partener: Optional[str] = None
+    observatii: Optional[str] = None
+
+    _an = field_validator("an_agricol")(PlataCreate._an.__func__)
+
+    @field_validator("cantitate_kg", mode="before")
+    @classmethod
+    def _kg(cls, v):
+        return parse_decimal(v, 2, "Cantitatea", maxim=Decimal("100000000"))
+
+    @field_validator("pret_lei_kg", mode="before")
+    @classmethod
+    def _pret(cls, v):
+        return _pret(v)
+
+    @field_validator("partener", mode="before")
+    @classmethod
+    def _partener(cls, v):
+        return _text_optional(v, 120, "Partenerul")
+
+    @field_validator("observatii", mode="before")
+    @classmethod
+    def _obs(cls, v):
+        return _text_optional(v, 300, "Observațiile")
+
+    @model_validator(mode="after")
+    def _pret_la_vanzare(self):
+        if self.tip == "vanzare" and self.pret_lei_kg is None:
+            raise ValueError("La vânzare introdu prețul pe kg.")
+        if self.tip != "vanzare":
+            self.pret_lei_kg = None
+        return self
+
+
+class MiscareResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    an_agricol: int
+    data: date
+    tip: str
+    produs: str
+    cantitate_kg: float
+    pret_lei_kg: Optional[float] = None
+    partener: Optional[str] = None
+    observatii: Optional[str] = None
+
+    @field_validator("cantitate_kg", "pret_lei_kg", mode="before")
+    @classmethod
+    def _f(cls, v):
+        return None if v is None else float(v)
+
+
+class CosResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    tip: str
+    descriere: str
+    sters_la: datetime
+    sters_de: Optional[str] = None
+
+    @field_validator("sters_la")
+    @classmethod
+    def _utc(cls, v):
+        return v.replace(tzinfo=timezone.utc) if v.tzinfo is None else v
