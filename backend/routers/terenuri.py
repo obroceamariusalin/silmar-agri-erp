@@ -34,6 +34,26 @@ def sterge_teren(teren_id: int, db: Session = Depends(get_db), user: models.User
     return reincarca(db, arendas_id)
 
 
+@router.patch("/plati/{plata_id}", response_model=schemas.ArendasResponse)
+def editeaza_plata(plata_id: int, date: schemas.PlataUpdate, db: Session = Depends(get_db)):
+    plata = db.get(models.Plata, plata_id)
+    if not plata:
+        raise HTTPException(status_code=404, detail="Plata nu a fost găsită.")
+    modificari = date.model_dump(exclude_unset=True)
+    if "produs" in modificari:
+        bani = (plata.tip_plata or "natura") == "bani"
+        if bani and modificari["produs"] != "bani":
+            raise HTTPException(status_code=400, detail="O plată în bani nu poate fi trecută pe grâu sau porumb.")
+        if not bani and modificari["produs"] == "bani":
+            raise HTTPException(status_code=400, detail="Plata e în natură; alege grâu sau porumb.")
+    for cheie, valoare in modificari.items():
+        setattr(plata, cheie, valoare)
+    if "produs" in modificari:
+        plata.produs_confirmat = True
+    db.commit()
+    return reincarca(db, plata.arendas_id)
+
+
 @router.delete("/plati/{plata_id}", response_model=schemas.ArendasResponse)
 def sterge_plata(plata_id: int, db: Session = Depends(get_db), user: models.User = Depends(get_current_user)):
     plata = db.get(models.Plata, plata_id)

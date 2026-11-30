@@ -80,6 +80,8 @@ class Plata(Base):
     tip_plata = Column(String, default="natura", nullable=True)  # natura | bani
     suma_lei = Column(Numeric(12, 2, asdecimal=True), nullable=True)
     pret_lei_kg = Column(Numeric(10, 4, asdecimal=True), nullable=True)
+    # versiunea veche a site-ului salva orice plată ca „grâu”; True = produsul a fost verificat de om
+    produs_confirmat = Column(Boolean, default=False, nullable=True)
 
     arendas_id = Column(Integer, ForeignKey("arendasi.id", ondelete="CASCADE"), index=True)
     arendas = relationship("Arendas", back_populates="plati")

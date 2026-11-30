@@ -11,7 +11,7 @@ Rămas în magazie (pe produs) = intrat în magazie − alte ieșiri
 from decimal import Decimal
 
 from sqlalchemy import func
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 import models
 from services import calcule
@@ -37,11 +37,19 @@ def _sume_miscari(db: Session, an: int) -> dict:
 
 
 def _arenda_in_natura(db: Session, an: int) -> dict:
-    """{produs: kg} din plățile în natură ale anului (grâu / porumb)."""
-    q = (db.query(models.Plata.produs, func.sum(models.Plata.cantitate_kg))
-         .filter(func.coalesce(models.Plata.tip_plata, "natura") == "natura", models.Plata.anul_agricol == an)
-         .group_by(models.Plata.produs))
-    return {(produs or "grau"): calcule.to_decimal(kg) for produs, kg in q}
+    """{produs: kg} din plățile în natură ale anului (grâu / porumb).
+    Plățile vechi, salvate fără produs, se socotesc după alegerea arendașului pentru acel an."""
+    rez = {}
+    plati = (db.query(models.Plata).options(selectinload(models.Plata.arendas).selectinload(models.Arendas.preferinte))
+             .filter(func.coalesce(models.Plata.tip_plata, "natura") == "natura", models.Plata.anul_agricol == an).all())
+    for p in plati:
+        produs = p.produs
+        if produs not in CU_ARENDA:
+            produs = calcule.cereala_pentru_an(p.arendas.preferinte, an) if p.arendas else "grau"
+            if produs not in CU_ARENDA:
+                produs = "grau"
+        rez[produs] = rez.get(produs, ZERO) + calcule.to_decimal(p.cantitate_kg)
+    return rez
 
 
 def _rest_arenda_de_dat(arendasi, an: int) -> dict:

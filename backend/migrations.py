@@ -48,6 +48,8 @@ def ruleaza_migrari() -> None:
             conn.execute(text("ALTER TABLE plati ADD COLUMN suma_lei NUMERIC(12,2)"))
         if "pret_lei_kg" not in col_plati:
             conn.execute(text("ALTER TABLE plati ADD COLUMN pret_lei_kg NUMERIC(10,4)"))
+        if "produs_confirmat" not in col_plati:
+            conn.execute(text("ALTER TABLE plati ADD COLUMN produs_confirmat BOOLEAN DEFAULT FALSE"))
 
         # CNP-urile false "LIPSA-xxxx" devin NULL
         conn.execute(text("UPDATE arendasi SET cnp = NULL WHERE cnp LIKE 'LIPSA%' OR TRIM(cnp) = ''"))

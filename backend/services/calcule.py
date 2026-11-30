@@ -56,9 +56,18 @@ def kg_platit(plati: Iterable, an: int | None = None) -> Decimal:
     ))
 
 
+def preferinta_pentru_an(preferinte: Iterable, an: int) -> tuple[str, int | None]:
+    """(cereală, anul din care vine). Dacă pentru `an` nu s-a ales nimic, se folosește ultima alegere
+    din anii anteriori (oamenii își păstrează de obicei opțiunea); fără nicio alegere -> grâu."""
+    potrivite = [p for p in preferinte if p.anul_agricol is not None and p.anul_agricol <= an and p.tip_cereala]
+    if not potrivite:
+        return "grau", None
+    ultima = max(potrivite, key=lambda p: p.anul_agricol)
+    return ultima.tip_cereala, ultima.anul_agricol
+
+
 def cereala_pentru_an(preferinte: Iterable, an: int) -> str:
-    pref = next((p for p in preferinte if p.anul_agricol == an), None)
-    return pref.tip_cereala if pref and pref.tip_cereala else "grau"
+    return preferinta_pentru_an(preferinte, an)[0]
 
 
 # --- Contracte ---

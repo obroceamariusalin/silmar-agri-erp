@@ -88,6 +88,7 @@ def adauga_teren(arendas_id: int, teren: schemas.TerenCreate, db: Session = Depe
 def inregistreaza_plata(arendas_id: int, plata: schemas.PlataCreate, db: Session = Depends(get_db)):
     om = arendas_sau_404(db, arendas_id)
     date = plata.model_dump()
+    date["produs_confirmat"] = bool(date["produs"])
     if not date["produs"]:
         pref = calcule.cereala_pentru_an(om.preferinte, plata.anul_agricol)
         date["produs"] = pref if pref in ("grau", "porumb") else "grau"

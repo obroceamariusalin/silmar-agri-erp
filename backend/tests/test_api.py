@@ -382,3 +382,45 @@ def test_comparatie_ani(client):
     assert "Comparatie Test" in c["b"]["adaugati_lista"]          # creat azi -> intră în anul agricol 2027
     assert c["b"]["adaugati"] >= 1 and "preferinte" in c["a"]
     client.delete(f"/api/arendasi/{om['id']}")
+
+
+def test_preferinta_se_pastreaza_din_anul_anterior(client):
+    om = client.post("/api/arendasi", json={"nume_complet": "Preferinta Mostenita", "terenuri": [
+        {"tarlaua": "4", "parcela": "4", "suprafata_ha": 1}]}).json()
+    client.post(f"/api/arendasi/{om['id']}/preferinte", json={"anul_agricol": 2026, "tip_cereala": "porumb"})
+    from services.calcule import preferinta_pentru_an
+    import models
+    from database import SessionLocal
+    with SessionLocal() as db:
+        prefs = db.get(models.Arendas, om["id"]).preferinte
+        assert preferinta_pentru_an(prefs, 2026) == ("porumb", 2026)
+        assert preferinta_pentru_an(prefs, 2028) == ("porumb", 2026)   # nimic ales pentru 2028 -> rămâne porumb
+        assert preferinta_pentru_an(prefs, 2025) == ("grau", None)     # înainte de prima alegere -> grâu
+    # borderoul pe 2027 îl pune la porumb, nu la grâu
+    wb = openpyxl.load_workbook(io.BytesIO(client.get("/api/rapoarte/borderou?an=2027").content))
+    assert any(r[1] == "Preferinta Mostenita" for r in wb["Porumb 2027"].iter_rows(min_row=6, values_only=True))
+    client.delete(f"/api/arendasi/{om['id']}")
+
+
+def test_plata_veche_fara_produs_se_poate_corecta(client):
+    from decimal import Decimal as D
+    om = client.post("/api/arendasi", json={"nume_complet": "Plata Veche", "terenuri": [
+        {"tarlaua": "6", "parcela": "6", "suprafata_ha": 1}]}).json()
+    client.post(f"/api/arendasi/{om['id']}/preferinte", json={"anul_agricol": 2031, "tip_cereala": "porumb"})
+    # două plăți ca în versiunea veche a site-ului: produsul nu era trimis, baza punea automat „grau”
+    with SessionLocal() as db:
+        db.add_all([models.Plata(arendas_id=om["id"], anul_agricol=2031, cantitate_kg=D("400"), produs=None),
+                    models.Plata(arendas_id=om["id"], anul_agricol=2031, cantitate_kg=D("191"), produs=None)])
+        db.commit()
+    plati = client.get(f"/api/arendasi/{om['id']}").json()["plati"]
+    assert [p["produs"] for p in plati] == ["grau", "grau"]
+    assert [p["produs_confirmat"] for p in plati] == [False, False]   # -> marcate „de verificat” (alegerea e porumb)
+    # corectare: prima a fost grâu, a doua porumb
+    d = client.patch(f"/api/plati/{plati[0]['id']}", json={"produs": "grau"}).json()
+    d = client.patch(f"/api/plati/{plati[1]['id']}", json={"produs": "porumb"}).json()
+    assert sorted(p["produs"] for p in d["plati"]) == ["grau", "porumb"]
+    assert all(p["produs_confirmat"] for p in d["plati"])
+    s = {p["produs"]: p["arenda"] for p in client.get("/api/magazie/situatie?an=2031").json()["produse"]}
+    assert s["grau"] == 400 and s["porumb"] == 191
+    assert client.patch(f"/api/plati/{plati[0]['id']}", json={"produs": "bani"}).status_code == 400
+    client.delete(f"/api/arendasi/{om['id']}")

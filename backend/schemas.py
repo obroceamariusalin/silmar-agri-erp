@@ -221,6 +221,12 @@ class PlataResponse(BaseModel):
     tip_plata: str = "natura"
     suma_lei: Optional[float] = None
     pret_lei_kg: Optional[float] = None
+    produs_confirmat: bool = False
+
+    @field_validator("produs_confirmat", mode="before")
+    @classmethod
+    def _conf(cls, v):
+        return bool(v)
 
     @field_validator("cantitate_kg", mode="before")
     @classmethod
@@ -598,3 +604,20 @@ class CosResponse(BaseModel):
     @classmethod
     def _utc(cls, v):
         return v.replace(tzinfo=timezone.utc) if v.tzinfo is None else v
+
+
+class PlataUpdate(BaseModel):
+    """Corectarea unei plăți existente (ex. produsul la plățile vechi, salvate fără produs)."""
+    produs: Optional[Produs] = None
+    anul_agricol: Optional[int] = None
+    observatii: Optional[str] = None
+
+    @field_validator("anul_agricol")
+    @classmethod
+    def _an(cls, v):
+        return None if v is None else valideaza_an_agricol(v)
+
+    @field_validator("observatii", mode="before")
+    @classmethod
+    def _obs(cls, v):
+        return _text_optional(v, 300, "Observațiile")
