@@ -512,7 +512,8 @@ export function deschideDosar(id, tabInitial = "date") {
           <td data-label="An agricol"><span class="badge badge-brand">${p.anul_agricol}</span></td>
           <td data-label="Tip">${p.tip_plata === "bani" ? badgeCereala("bani")
             : html`<button type="button" class="btn-badge" data-produs-plata="${p.id}" title="Schimbă produsul">${badgeCereala(p.produs)}${icon("pencil")}</button>
-              ${plataDeVerificat(om, p) ? html`<div><span class="badge badge-warn" style="margin-top:4px" title="Produsul nu se potrivește cu alegerea pentru ${p.anul_agricol}. Plățile din versiunea veche a site-ului erau salvate automat ca grâu.">${icon("exclamation-triangle")}De verificat</span></div>` : ""}`}
+              ${plataDeVerificat(om, p) ? html`<div><span class="badge badge-warn" style="margin-top:4px" title="Neconfirmată: produsul diferă de opțiunea pentru ${p.anul_agricol}. Apasă pe etichetă ca s-o confirmi sau s-o corectezi.">${icon("exclamation-triangle")}De verificat</span></div>`
+                : p.produs_confirmat ? html`<div class="cell-sub" style="margin-top:3px">${icon("check2")} confirmat</div>` : ""}`}
             ${p.tip_plata === "bani" ? html`<div class="cell-sub">${fmtLei(p.suma_lei)} · ${fmtPret(p.pret_lei_kg)}</div>` : ""}</td>
           <td data-label="Observații" class="small muted">${p.observatii || "—"}</td>
           <td class="right num strong m-hide" data-label="Cantitate" style="color:var(--ok)">+ ${fmtKg(p.cantitate_kg)}</td>
@@ -644,7 +645,8 @@ export function deschideDosar(id, tabInitial = "date") {
     const m = openModal({
       title: "Ce produs a primit?", sub: `${fmtKg(p.cantitate_kg)} din ${fmtData(p.data_operatiune)} · anul ${p.anul_agricol}`, iconName: "basket", size: "sm",
       body: html`<div class="stack" style="gap:10px">
-        ${!p.produs_confirmat ? html`<div class="callout" style="padding:8px 12px">${icon("info-circle")}<div class="small">Versiunea veche a site-ului salva orice plată ca „grâu”. Alege ce a primit de fapt; dacă a fost chiar grâu, apasă pe Grâu ca să confirmi.</div></div>` : ""}
+        ${!p.produs_confirmat ? html`<div class="callout" style="padding:8px 12px">${icon("info-circle")}<div class="small">Alege ce a primit de fapt. Dacă produsul salvat e corect, apasă pe el ca să-l confirmi.</div></div>` : ""}
+
         <div class="row" style="gap:10px">
           ${["grau", "porumb"].map((c) => html`<button type="button" class="btn ${p.produs === c ? "btn-primary" : ""}" style="flex:1;height:48px" data-alege="${c}">${c === "grau" ? "🌾 Grâu" : "🌽 Porumb"}</button>`)}
         </div></div>`,

@@ -29,6 +29,24 @@ function ultimaPlata(om) {
   }
   return ultima;
 }
+const FEL = { grau: "Grâu", porumb: "Porumb", ambele: "Grâu și porumb", bani: "Bani", mixt: "Bani și cereale", nimic: "Nimic încă" };
+
+/** Ce a primit efectiv (după cereala salvată la fiecare plată); opțiunea de pe tabel apare mic doar dacă diferă. */
+function celulaPrimit(r) {
+  const { x } = r;
+  const randuri = [];
+  if (x.grau) randuri.push(html`<span class="badge badge-grau">🌾 Grâu${x.porumb ? html` <span class="num">${fmtKg(x.grau)}</span>` : ""}</span>`);
+  if (x.porumb) randuri.push(html`<span class="badge badge-porumb">🌽 Porumb${x.grau ? html` <span class="num">${fmtKg(x.porumb)}</span>` : ""}</span>`);
+  if (x.lei) randuri.push(html`<span class="badge badge-bani">💵 ${fmtLei(x.lei)}</span>`);
+  const optiune = { grau: "Grâu", porumb: "Porumb", bani: "Bani" }[r.cer];
+  const difera = r.fel !== r.cer && r.fel !== "nimic";
+  return html`<div class="stack" style="gap:4px;align-items:flex-start">
+    ${randuri.length ? randuri : html`<span class="muted small">nimic încă</span>`}
+    ${difera || r.fel === "nimic" ? html`<span class="cell-sub" title="Opțiunea anului: trece pe tabelul primăriei și în borderou">pe tabel: ${optiune}${r.pref.mostenita ? ` (din ${r.pref.an})` : ""}</span>` : ""}
+    ${r.deVerificat ? html`<span class="badge badge-warn" title="${r.deVerificat} plăți neconfirmate">${icon("exclamation-triangle")}De verificat</span>` : ""}
+  </div>`;
+}
+
 const badgeStatus = (s) => { const [c, i, t] = STATUS[s]; return html`<span class="badge ${c ? `badge-${c}` : ""}">${icon(i)}${t}</span>`; };
 
 export function mount(el) {
@@ -46,7 +64,7 @@ export function mount(el) {
       <div class="toolbar">
         <div class="input-icon">${icon("search")}<input class="input input-sm" type="search" placeholder="Caută nume, CNP, localitate…" data-f="q" value="${filtre.q}"></div>
         <select class="select select-sm" data-f="cereala" aria-label="Cereală">
-          <option value="">Toate tipurile</option><option value="grau">🌾 Grâu</option><option value="porumb">🌽 Porumb</option><option value="bani">💵 Bani</option>
+          <option value="">Opțiune tabel: toate</option><option value="grau">Pe tabel: 🌾 Grâu</option><option value="porumb">Pe tabel: 🌽 Porumb</option><option value="bani">Pe tabel: 💵 Bani</option>
         </select>
         <select class="select select-sm" data-f="primit" aria-label="Ce a primit">
           <option value="">Ce a primit: tot</option><option value="grau">Doar grâu</option><option value="porumb">Doar porumb</option>
@@ -91,15 +109,11 @@ export function mount(el) {
         render: (r) => html`<div class="cell-title">${r.om.nume_complet}</div><div class="cell-sub">${r.om.localitate || "—"}</div>` },
       { key: "ha", label: "Suprafață", align: "right", ascunde: 960, value: (r) => r.ha, render: (r) => html`<span class="num">${fmtHa(r.ha)}</span>`,
         footer: (rows) => html`<span class="num">${fmtHa(sumHa(rows.map((r) => r.ha)))}</span>` },
-      { key: "cereala", label: "Cereală", value: (r) => r.cer, render: (r) => html`${badgeCereala(r.cer)}${r.pref.mostenita ? html`<div class="cell-sub" title="Nu s-a ales nimic pentru acest an; se folosește alegerea din ${r.pref.an}">din ${r.pref.an}</div>` : ""}` },
+      { key: "cereala", label: "A primit", value: (r) => r.fel, csv: (r) => FEL[r.fel], render: (r) => celulaPrimit(r) },
       { key: "datorat", label: "Datorat", align: "right", ascunde: 1440, value: (r) => r.dat, render: (r) => html`<span class="num">${fmtKg(r.dat)}</span>`,
         footer: (rows) => html`<span class="num">${fmtKg(rows.reduce((s, r) => s + r.dat, 0))}</span>` },
       { key: "platit", label: "Plătit", align: "right", value: (r) => r.plat, csv: (r) => r.plat,
-        render: (r) => html`<div class="num" style="color:var(--ok)">${fmtKg(r.plat)}</div>
-          ${r.x.grau && r.x.porumb ? html`<div class="cell-sub num">🌾 ${fmtKg(r.x.grau)} · 🌽 ${fmtKg(r.x.porumb)}</div>`
-            : r.x.porumb && r.cer !== "porumb" ? html`<div class="cell-sub">🌽 porumb</div>`
-            : r.x.grau && r.cer !== "grau" ? html`<div class="cell-sub">🌾 grâu</div>` : ""}
-          ${r.x.lei ? html`<div class="cell-sub num">💵 ${fmtLei(r.x.lei)}</div>` : ""}`,
+        render: (r) => html`<div class="num" style="color:var(--ok)">${fmtKg(r.plat)}</div>`,
         footer: (rows) => html`<span class="num">${fmtKg(rows.reduce((s, r) => s + r.plat, 0))}</span>` },
       { key: "primit_grau", label: "Grâu primit", align: "right", ascunde: 1700, value: (r) => r.x.grau,
         render: (r) => r.x.grau ? html`<span class="num">${fmtKg(r.x.grau)}</span>` : html`<span class="muted">—</span>`,
@@ -203,7 +217,7 @@ export function update(resetPage = false) {
   const q = normalizeaza(filtre.q.trim());
   const rows = store.arendasi.filter((om) => activInAn(om)).map((om) => ({
     om, ha: haOm(om), cer: cereala(om), pref: preferinta(om), dat: datorat(om), plat: platit(om), rest: rest(om), status: statusPlata(om), lei: leiPlatit(om),
-    ultima: ultimaPlata(om), deVerificat: platiDeVerificat(om).length, x: primit(om), fel: felPrimit(om),
+    ultima: ultimaPlata(om), x: primit(om), fel: felPrimit(om), deVerificat: platiDeVerificat(om).length,
   })).filter((r) =>
     (!q || normalizeaza(`${r.om.nume_complet} ${r.om.cnp || ""} ${r.om.adresa || ""}`).includes(q)) &&
     (!filtre.cereala || r.cer === filtre.cereala) &&
@@ -217,7 +231,7 @@ export function update(resetPage = false) {
     <span class="chip">Neachitați <b>${n("neachitat")}</b></span>
     <span class="chip">Parțial <b>${n("partial")}</b></span>
     <span class="chip">Achitați <b>${n("achitat")}</b></span>
-    ${rows.some((r) => r.deVerificat) ? html`<button type="button" class="chip" data-chip-verificat style="cursor:pointer;border-color:#f3d9a8;color:var(--warn)" title="Plăți în natură salvate de versiunea veche ca grâu, deși alegerea anului e alta">⚠ De verificat <b>${rows.filter((r) => r.deVerificat).length}</b></button>` : ""}
+    ${rows.some((r) => r.deVerificat) ? html`<button type="button" class="chip" data-chip-verificat style="cursor:pointer;border-color:#f3d9a8;color:var(--warn)" title="Plăți neconfirmate al căror produs diferă de opțiunea de pe tabel">⚠ De verificat <b>${rows.filter((r) => r.deVerificat).length}</b></button>` : ""}
     <span class="chip">Rest total <b>${fmtKg(rows.reduce((s, r) => s + Math.max(r.rest, 0), 0))}</b></span>
     <span class="chip">🌾 Grâu dat <b>${fmtKg(rows.reduce((s, r) => s + r.x.grau, 0))}</b></span>
     <span class="chip">🌽 Porumb dat <b>${fmtKg(rows.reduce((s, r) => s + r.x.porumb, 0))}</b></span>
