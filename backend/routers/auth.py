@@ -9,7 +9,8 @@ from sqlalchemy.orm import Session
 
 import models
 import schemas
-from config import COOKIE_NAME, COOKIE_SECURE, KG_PER_HA
+from config import COOKIE_NAME, COOKIE_SECURE, KG_PER_HA, LUNA_START_AN_AGRICOL
+from services.calcule import an_agricol_curent
 from database import get_db
 from security import creeaza_token, get_current_user, verify_password
 
@@ -63,5 +64,9 @@ def logout(response: Response):
 def eu(user: models.User = Depends(get_current_user)):
     return {
         "user": schemas.UserResponse.model_validate(user).model_dump(),
-        "config": {"kg_per_ha": float(KG_PER_HA)},
+        "config": {
+            "kg_per_ha": float(KG_PER_HA),
+            "an_agricol_curent": an_agricol_curent(),
+            "luna_start_an_agricol": LUNA_START_AN_AGRICOL,
+        },
     }

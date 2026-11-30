@@ -5,12 +5,33 @@ import { roundKg, sumHa } from "./format.js";
 
 const ascultatori = new Set();
 
+let lunaStart = 10; // 1 octombrie; valoarea finală vine de la server (/api/auth/me)
+
+/** Anul agricol în curs: din octombrie (după recoltă) se lucrează deja pentru anul următor. */
+export function anAgricolCurent(d = new Date()) {
+  return d.getMonth() + 1 >= lunaStart ? d.getFullYear() + 1 : d.getFullYear();
+}
+
+/** Intervalul calendaristic al unui an agricol: [start, sfarsit) ca șiruri YYYY-MM-DD. */
+export function intervalAnAgricol(an) {
+  const ll = String(lunaStart).padStart(2, "0");
+  return lunaStart === 1 ? [`${an}-01-01`, `${an + 1}-01-01`] : [`${an - 1}-${ll}-01`, `${an}-${ll}-01`];
+}
+
+// Anul ales manual se păstrează doar în sesiunea curentă; la o nouă deschidere pornești din sezonul în curs.
 function anInitial() {
   try {
-    const v = parseInt(localStorage.getItem("anAgricol"), 10);
+    const v = parseInt(sessionStorage.getItem("anAgricol"), 10);
     if (v > 2000) return v;
   } catch { /* storage blocat */ }
-  return new Date().getFullYear();
+  return anAgricolCurent();
+}
+
+export function aplicaConfigAnAgricol(config) {
+  if (config?.luna_start_an_agricol) lunaStart = config.luna_start_an_agricol;
+  let alesInSesiune = false;
+  try { alesInSesiune = !!sessionStorage.getItem("anAgricol"); } catch { /* ignore */ }
+  if (!alesInSesiune) store.an = config?.an_agricol_curent || anAgricolCurent();
 }
 
 export const store = {
@@ -45,20 +66,25 @@ export function stergeArendasLocal(id) {
 
 export function setAn(an) {
   store.an = an;
-  try { localStorage.setItem("anAgricol", String(an)); } catch { /* ignore */ }
+  try { sessionStorage.setItem("anAgricol", String(an)); } catch { /* ignore */ }
   emite("an");
 }
 
 export const getArendas = (id) => store.arendasi.find((x) => x.id === id);
 
+/** Ani în listă: de la cel mai vechi an cu date (sau curent − 2) până la sezonul următor. Crește singură în fiecare toamnă. */
 export function aniDisponibili() {
-  const curent = new Date().getFullYear();
-  const ani = new Set([curent - 2, curent - 1, curent, curent + 1, store.an]);
+  const curent = anAgricolCurent();
+  let min = curent - 2;
+  let max = Math.max(curent + 1, store.an);
   for (const om of store.arendasi) {
-    for (const p of om.plati) if (p.anul_agricol) ani.add(p.anul_agricol);
-    for (const p of om.preferinte) ani.add(p.anul_agricol);
+    for (const p of om.plati) if (p.anul_agricol) min = Math.min(min, p.anul_agricol), max = Math.max(max, p.anul_agricol);
+    for (const p of om.preferinte) min = Math.min(min, p.anul_agricol), max = Math.max(max, p.anul_agricol);
   }
-  return [...ani].sort((a, b) => b - a);
+  min = Math.min(min, store.an);
+  const ani = [];
+  for (let a = max; a >= min; a--) ani.push(a);
+  return ani;
 }
 
 // ---------------------------------------------------------------- Calcule derivate

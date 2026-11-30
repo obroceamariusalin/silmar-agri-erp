@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 import schemas
 from database import get_db
 from routers.common import nume_fisier_sigur, query_arendasi
-from services import documente
+from services import calcule, documente
 
 router = APIRouter(prefix="/api", tags=["rapoarte"])
 
@@ -23,7 +23,7 @@ def _fisier(continut: bytes, nume: str, media_type: str) -> Response:
 
 
 def _an_implicit() -> int:
-    return date.today().year
+    return calcule.an_agricol_curent()
 
 
 @router.get("/rapoarte/tabel-primarie")

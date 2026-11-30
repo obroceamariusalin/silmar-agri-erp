@@ -2,7 +2,7 @@
 import { api } from "./api.js";
 import { contractRapid, descarcaRaport } from "./dialogs.js";
 import { initiale } from "./format.js";
-import { aniDisponibili, incarcaArendasi, onChange, setAn, store } from "./store.js";
+import { anAgricolCurent, aniDisponibili, aplicaConfigAnAgricol, incarcaArendasi, onChange, setAn, store } from "./store.js";
 import { $, $$, eroare, html, render } from "./ui.js";
 import * as dashboard from "./views/dashboard.js";
 import * as plati from "./views/plati.js";
@@ -37,7 +37,8 @@ function navigheaza() {
 
 function deseneazaAni() {
   const sel = $("#an-agricol");
-  render(sel, aniDisponibili().map((a) => html`<option value="${a}" ${a === store.an ? "selected" : ""}>An agricol ${a}</option>`));
+  const curent = anAgricolCurent();
+  render(sel, aniDisponibili().map((a) => html`<option value="${a}" ${a === store.an ? "selected" : ""}>An agricol ${a}${a === curent ? " · în curs" : ""}</option>`));
 }
 
 async function start() {
@@ -45,6 +46,7 @@ async function start() {
     const me = await api.get("/api/auth/me");
     store.user = me.user;
     store.config = me.config;
+    aplicaConfigAnAgricol(me.config);
   } catch {
     return; // api.js redirecționează la /login la 401
   }

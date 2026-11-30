@@ -51,6 +51,8 @@ CLOUDINARY_API_SECRET = _env("CLOUDINARY_API_SECRET", "2hSOqmsiV5gbUct_NJwSFxMDW
 
 # --- Reguli de business ---
 KG_PER_HA = Decimal(_env("KG_PER_HA", "600"))
+# Luna în care începe noul an agricol (10 = 1 octombrie: după recoltă, sezonul trece la anul următor)
+LUNA_START_AN_AGRICOL = int(_env("LUNA_START_AN_AGRICOL", "10"))
 FIRMA_NUME = "S.C. SILMAR SOLUTION SRL"
 FIRMA_CUI = "49659242"
 

@@ -4,7 +4,13 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Iterable
 
-from config import KG_PER_HA
+from config import KG_PER_HA, LUNA_START_AN_AGRICOL
+
+
+def an_agricol_curent(azi: date | None = None) -> int:
+    """Anul agricol în curs: de la 1 octombrie 2026 (după recoltă) se lucrează deja pentru 2027."""
+    azi = azi or date.today()
+    return azi.year + 1 if azi.month >= LUNA_START_AN_AGRICOL else azi.year
 
 HA = Decimal("0.0001")   # 1 mp
 KG = Decimal("0.01")

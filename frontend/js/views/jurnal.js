@@ -1,6 +1,6 @@
 import { api } from "../api.js";
 import { collator, fmtData, isoAzi, normalizeaza } from "../format.js";
-import { store } from "../store.js";
+import { intervalAnAgricol, store } from "../store.js";
 import { DataTable } from "../table.js";
 import { aratoEroriServer, confirma, cuIncarcare, curataErori, debounce, eroare, eroareCamp, html, icon, ok, render, valori } from "../ui.js";
 
@@ -154,13 +154,13 @@ export function update(resetPage = false) {
   render(root.querySelector("#dl-tarle"), [...tarle].sort(collator.compare).map((t) => html`<option value="${t}">`));
 
   const q = normalizeaza(filtre.q.trim());
-  const an = String(store.an);
+  const [deLa, panaLa] = intervalAnAgricol(store.an); // anul agricol: 1 oct. anul anterior – 30 sept.
   const rows = store.jurnal.filter((j) => {
     const d = j.data_operatiune || "";
     if (filtre.de || filtre.pana) {
       if (filtre.de && d < filtre.de) return false;
       if (filtre.pana && d > filtre.pana) return false;
-    } else if (!d.startsWith(an)) return false;
+    } else if (d < deLa || d >= panaLa) return false;
     return !q || normalizeaza(`${j.tarla_parcela} ${j.lucrare}`).includes(q);
   });
   tabel.setRows(rows, { resetPage });

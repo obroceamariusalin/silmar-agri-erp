@@ -294,3 +294,12 @@ def test_jurnal(client):
 def test_document_alt_arendas_interzis(client):
     r = client.delete("/api/arendasi/1/documente", params={"public_id": "2_buletin", "resource_type": "image"})
     assert r.status_code == 403
+
+
+def test_an_agricol_curent():
+    from datetime import date
+    from services.calcule import an_agricol_curent
+    assert an_agricol_curent(date(2026, 9, 30)) == 2026   # încă sezonul 2026 (recolta)
+    assert an_agricol_curent(date(2026, 10, 1)) == 2027   # după recoltă: sezonul 2027
+    assert an_agricol_curent(date(2026, 11, 30)) == 2027
+    assert an_agricol_curent(date(2027, 3, 15)) == 2027

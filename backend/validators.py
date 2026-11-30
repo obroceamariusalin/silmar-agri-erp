@@ -87,7 +87,8 @@ def valideaza_tarla_parcela(valoare: str, camp: str) -> str:
 
 
 def valideaza_an_agricol(an: int) -> int:
-    curent = date.today().year
+    from services.calcule import an_agricol_curent
+    curent = an_agricol_curent()
     if not (2000 <= an <= curent + 5):
         raise ValueError(f"Anul agricol trebuie să fie între 2000 și {curent + 5}.")
     return an
